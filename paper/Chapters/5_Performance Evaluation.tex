@@ -246,12 +246,12 @@ The two conditions address different adversaries: the threshold catches gradual 
 \subsection{Revocation Latency ($T_{rev}$)}
 \label{sec:metric-revocation-latency}
 
-Elapsed time between the decision to withdraw and its confirmation on the ledger is expressed by Equation~\eqref{eq:m-revlat}.
+Elapsed time between the anomaly decision and confirmation of the updated status on the permissioned ledger is expressed by Equation~\eqref{eq:m-revlat}.
 \begin{equation}
 \label{eq:m-revlat}
 T_{rev} \;=\; t_{conf} - t_{flag} ,
 \end{equation}
-where $t_{flag}$ is the time at which the anomaly condition is satisfied and $t_{conf}$ the time at which the updated device status is confirmed. This quantity determines the window during which a device known to be misbehaving continues to hold a credential that relying parties still honour.
+where $t_{flag}$ is the time at which the anomaly condition is satisfied and $t_{conf}$ the time at which Fabric confirms the updated device status. This is the consortium enforcement interval. Cross-chain relay time and public-side confirmation begin after the permissioned event and are reported as separate quantities; they are not included in $T_{rev}$.
 
 \subsection{Revocation Success Rate ($\eta_{rev}$)}
 \label{sec:metric-revocation-rate}
@@ -512,7 +512,7 @@ Processor occupancy between 6\% and 9\% at fifty inferences per second is the se
 
 The ledger contributes almost nothing to the uplink it shares with the learning traffic, and Figure~\ref{fig:res-uplink} shows the proportion directly. Each round carries a model update of approximately 167~kB per client, to which the ledger adds between 180 and 220 bytes of commitment metadata. At a single client that metadata is 0.132\% of the round; at ten clients it is 0.013\%, and the per-round uplink requirement remains below 1.7~MB, within the capacity of low-power wide-area, wireless local, and industrial Ethernet links alike. The share falls as clients are added because the commitment is made once per round rather than once per client, so the ledger overhead is amortised across the federation rather than multiplied by it, and a larger deployment pays proportionally less for participation than a smaller one.
 
-This proportion is the correct one for the architecture. The ledger exists to commit evidence about behaviour, and an arrangement in which commitment consumed a material share of the link carrying that behaviour would have inverted the relationship between the two. The on-chain validation accompanying each commitment consumes 65{,}618 gas and completes in approximately 0.11~s, so the computational cost of committing evidence is borne by the permissioned layer rather than by the device.
+This proportion is the correct one for the architecture. The ledger exists to commit evidence about behaviour, and an arrangement in which commitment consumed a material share of the link carrying that behaviour would have inverted the relationship between the two. The on-chain validation accompanying each commitment consumes 65{,}618 gas. The associated 0.11~s is measured in Instantiation~I from submission of an already validated model-update transaction to its commitment on the PureChain permissioned layer; it excludes local inference, federated training and aggregation, epoch waiting, relay, and public anchoring.
 \begin{figure}[!htbp]
   \centering
 \includegraphics[width=\textwidth]{figures/Picture28.png}
@@ -592,7 +592,7 @@ Table~\ref{tab:led-functions} reports the cost of each contract operation carryi
   \end{tabularx}
 \end{table}
 
-Commitment of a validated update consumes 65{,}618 gas and completes in approximately 0.11~s. That interval is the figure on which the partition depends, and its significance lies in what it excludes as much as in its magnitude. Because authority is assigned rather than contested, a block is final at the moment it is committed, so the 0.11~s constitutes the entire delay rather than the first instalment of one. A probabilistic mechanism reaching the same nominal interval would additionally require a confirmation depth before the record could be relied upon, and the accumulated wait would place commitment outside the window within which a supervisory loop can still act. A device flagged by the behavioural stratum can therefore be acted upon within the same cycle in which it was flagged.
+Commitment of an already validated update consumes 65{,}618 gas and the measured submission-to-permissioned-commit interval is approximately 0.11~s. Under the stated PureChain assumptions, no additional probabilistic depth is applied on that permissioned layer. The figure is not an anomaly-to-response or end-to-end latency: inference, aggregation, epoch closure, cross-chain relay, and public confirmation are outside its timestamps.
 
 The two write operations differ in how their frequency scales, and the final column of the table records that difference because it governs which cost matters. Model commitment recurs once per observation window for every participating client, so it dominates the operating cost of the layer. Server registration at 45{,}638 gas occurs once per aggregation server and is a deployment cost rather than an operating one. Retrieval costs nothing at all, and that asymmetry is deliberate rather than incidental. Verification is the operation an auditor performs, potentially frequently and potentially without any relationship to the consortium whose conduct is under examination. A design charging for reads would impose a toll on precisely the party whose scrutiny the anchoring stratum exists to invite, and would make the cost of auditing rise with the thoroughness of the audit. Writes are paid for by the operator who benefits from them; reads are free to whoever wishes to check.
 
@@ -627,7 +627,7 @@ The behaviour of the layer when validators crash, omit signatures, or become unr
 
 That behaviour follows directly from placing behavioural scoring below the consensus layer rather than above it. An architecture requiring consensus before a device could be evaluated would lose detection entirely under the same conditions, since no verdict could be produced until agreement was restored. Partitioning the two converts a consensus outage from a loss of coverage into a loss of freshness, and freshness is much the cheaper of the two to surrender in a plant that must continue operating while its ledger recovers.
 
-Within its identified-validator, non-Byzantine operating assumptions, the permissioned layer satisfies the latency and cost properties the partition requires. Commitment is final in approximately 0.11~s with no probabilistic confirmation depth, and the cost per commitment is lower than the compared public-network operations. The measurement does not establish resistance to a malicious quorum or to the consortium that operates the layer; externally visible anchoring addresses later detectability of committed history, not prevention of a malicious permissioned commitment.
+Within its identified-validator, non-Byzantine operating assumptions, the permissioned layer satisfies the measured submission-to-commit latency and cost properties. An already validated update commits in approximately 0.11~s with no probabilistic depth on that layer, and the cost per commitment is lower than the compared public-network operations. The measurement does not include the preceding detection/aggregation path or the subsequent anchor path.
 
 \subsection{Verifiable Contract Security and Threat Resistance}
 \label{sec:eval-security}
@@ -850,7 +850,7 @@ Elapsed time from the decision to withdraw to its confirmation on the ledger det
   \footnotesize
   \setlength{\tabcolsep}{5pt}
   \renewcommand{\arraystretch}{1.3}
-  \caption{Revocation latency and source-reported detector values carried into the isolation evaluation.}
+  \caption{Distinct revocation, relay, and public-side timing intervals, with source-reported detector values carried into the isolation evaluation.}
   \label{tab:iso-latency}
   \begin{tabularx}{\textwidth}{@{}
       >{\raggedright\arraybackslash}p{5.4cm}
@@ -859,9 +859,10 @@ Elapsed time from the decision to withdraw to its confirmation on the ledger det
     \toprule
     \textbf{Quantity} & \textbf{Measured} & \textbf{Basis} \\
     \midrule
-    Revocation latency, flag to ledger confirmation & 1.8 $\pm$ 0.2~s & Mean over five trials \\
+    Revocation latency, anomaly decision to Fabric status confirmation & 1.8 $\pm$ 0.2~s & Mean over five trials; permissioned ledger only \\
     Chaincode updates per revocation & Two signed updates & Per revocation event \\
-    Cross-chain confirmations per revocation & One relay confirmation & Per revocation event \\
+    Cross-chain relay latency, stable 100~Mbps network & 2.1~s & Separate ten-run relay experiment; not included in 1.8~s \\
+    Ethereum-side confirmation, stable network & 13.7~s & Separate source-reported interval; not included in 1.8 or 2.1~s \\
     Detector accuracy & 97.40\% & Source-reported; isolation prediction log not retained \\
     False positive rate & 1.90\% & Source-reported; absolute confusion counts not retained \\
     False negative rate & 0.70\% & Source-reported; absolute confusion counts not retained \\
@@ -869,7 +870,7 @@ Elapsed time from the decision to withdraw to its confirmation on the ledger det
   \end{tabularx}
 \end{table}
 
-Confirmation completes in 1.8~s with a spread of 0.2~s across trials, and each revocation requires two signed chaincode updates and one cross-chain relay confirmation. The narrowness of that spread matters as much as its magnitude, since a withdrawal path whose latency varied widely would leave the exposure interval unpredictable even where its mean was acceptable. The 1.8~s is measured to confirmation of the updated device status on the permissioned ledger, which is the point at which consortium participants stop honouring the credential. Publication to relying parties outside the consortium follows asynchronously through the relay, at 2.1~s between substrates under stable conditions (Table~\ref{tab:trilemma-close}), together with the confirmation depth of the public chain. The 1.8~s is also not directly comparable with the 0.11~s finalisation reported earlier, since the two were measured on different instantiations; the larger figure reflects the two signed chaincode updates each withdrawal requires on the Fabric realisation rather than a cost of the withdrawal path as such.
+The 1.8~s interval begins at the anomaly decision and ends when the updated device status is confirmed on the permissioned Fabric ledger, after two signed chaincode updates. It is therefore revocation confirmation for consortium participants, not public-chain confirmation. The cross-chain experiment separately reports 2.1~s relay latency under a stable 100~Mbps network and 13.7~s Ethereum-side confirmation. The source also specifies a three-block public confirmation rule but does not state whether 13.7~s is a per-block interval or the complete three-block wait. Consequently, a verified end-to-end anomaly-to-public-finality latency cannot be reconstructed or obtained by simply adding the three reported values. The 0.11~s value is likewise separate: it is a model-update submission-to-commit interval from Instantiation~I, not a component of the Fabric revocation run.
  
 The isolation runs reuse the source study's reported 97.40\% accuracy, 1.90\% false positive rate, and 0.70\% false negative rate rather than presenting a separate prediction log. The latter two values cannot be reproduced from the retained rounded confusion matrix, so unchanged detection during isolation is a source-reported condition rather than an independently verified invariance result.
 Reliability of the mechanism under load is reported in Figure~\ref{fig:iso-scale}, which gives the proportion of detected anomalies resulting in a completed withdrawal across device populations and placement strategies.
@@ -940,7 +941,7 @@ The values in Table~\ref{tab:sub-properties} summarise the properties measured i
     \toprule
     \textbf{Property} & \textbf{Realisation I} & \textbf{Realisation II} \\
     \midrule
-    Commitment finality & 0.11~s, final on commit & Fabric final on commit; three-block rule in the public-anchor test harness \\
+    Commitment finality & 0.11~s from validated-update submission to PureChain permissioned commit & Fabric final on commit; separate three-block rule in the public-anchor test harness \\
     Detection accuracy & 97.70\% and 96.84\% & 97.40\% \\
     Anchoring cost model & Fee-free throughout & Priced per commitment and per withdrawal \\
     Throughput under load & Sustained across the evaluated workload & 94 tx/s on Fabric with anchoring active, against 80 tx/s Fabric-only (relay experiment); 840 to 940 tx/s under the scaling workload \\
@@ -1125,7 +1126,7 @@ Across placement strategies, cloud placement achieves the highest throughput at 
 
 The component results show that a 41{,}762-parameter, 0.17~MB behavioural model can produce within-dataset accuracy between 96.84\% and 97.70\% under the reported setups, while the permissioned layer records a 0.11~s finalisation interval under its stated assumptions. These are separate feasibility results. They do not constitute a cross-dataset generalisation test or an integrated identity-to-public-ledger experiment.
 
-With the proposed STRATA architecture in place, there is an enhancement in the security capacity of constrained industrial deployments for continuous and verifiable monitoring, since each security function is discharged on the layer whose cost profile sustains it rather than uniformly across devices that cannot afford uniform protection. High-frequency behavioural validation is absorbed by a fast permissioned layer at 0.13\% of the link the learning traffic already occupies, while low-frequency identity anchoring, audit, and revocation are committed to a separate public layer at a cost governed by how often devices misbehave rather than by how much traffic they generate. Credential withdrawal follows accumulated evidence rather than a single detection, reaching ledger confirmation in 1.8~s and succeeding for above 95\% of detected anomalies across a tenfold increase in device population, without degradation of the detection quality on which those decisions rest.
+The component studies indicate that high-frequency behavioural metadata can be handled on a permissioned layer while low-frequency anchoring is assigned to a separate public layer. In the withdrawal simulation, the updated status reaches permissioned Fabric confirmation in 1.8~s and the reported success rate remains above 95\% across the tested device range. External publication is later: the separate stable-network experiment reports 2.1~s relay latency and 13.7~s Ethereum-side confirmation, while the complete three-block public-finality interval is not reconstructible from the retained record.
 
 This combined approach ensures that an industrial deployment is capable of detecting anomalous device behaviour, attributing it to an identified credential, and withdrawing that credential verifiably, while continuing to monitor throughout. Detection persists during consensus outage because behavioural scoring is placed below the consensus layer, so a validator failure costs freshness of the global model rather than coverage of the plant. Anchoring imposes no disclosure surface, since digests and hashed identifiers alone cross the trust boundary on both realisations. Contract assurance across six vulnerability classes returned no critical or high-severity finding, and the architecture is the only entry in the comparative evaluation reporting ledger cost, contract assessment, and support for constrained nodes together.
 
@@ -1161,7 +1162,7 @@ Table~\ref{tab:rq-answers} draws the results of this chapter together against th
         & Section~\ref{sec:eval-identity}
         & Partly: functional Kyber512 agreement and the delivery mechanism were exercised, but reuse across fresh independent encapsulations and the ledger bridge were not implemented \\
     RQ4 & The same partition realised on PureChain NSL and on Fabric with Ethereum, sharing no consensus, execution, or cost model; boundary content limited to digests in both
-        & Section~\ref{sec:eval-substrate}
+      & Section~\ref{sec:eval-substrate}
         & Yes, on two substrate pairs; a general characterisation remains open \\
     RQ5 & Two independent withdrawal triggers; confirmation in 1.8~$\pm$~0.2~s; success of 95.2\% or more up to 1{,}000 devices; source-reported detector accuracy 97.40\% (binary error rates not reproducible from retained counts); no critical or high-severity contract finding detected across six assessed classes
         & Sections~\ref{sec:eval-security}, \ref{sec:eval-isolation}, \ref{sec:sota-robustness}
@@ -1195,12 +1196,12 @@ The security, scalability, and speed trilemma presented at the outset of this th
       & Anchoring fee per epoch and per withdrawal \\
     Speed
       & Consensus and coordination stratum
-      & Finalisation in 0.11~s with no confirmation depth; behavioural inference in 3.1~ms at the edge; withdrawal confirmed in 1.8~s
+      & PureChain validated-update submission to permissioned commit in 0.11~s; behavioural inference in 3.1~ms measured separately; Fabric revocation confirmed on the permissioned ledger in 1.8~s
       & Validator set restricted to identified participants \\
     Scalability
       & Separation of the two strata
       & Throughput of 840 to 910 transactions per second across 100 to 1000 devices, and up to 940 under cloud placement, a reduction of 7.7\% across a tenfold population increase under the scaling workload; in the relay experiment, 94 against 80 transactions per second relative to a Fabric-only baseline
-      & Relay latency of 2.1~s between substrates under stable conditions \\
+      & Separate stable-network intervals: 2.1~s cross-chain relay and 13.7~s source-reported Ethereum confirmation; full three-block finality interval not reconstructible \\
     \bottomrule
   \end{tabularx}
 \end{table}
