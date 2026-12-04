@@ -1,6 +1,6 @@
-% Spine layout sheet based on the university's English doctoral HWP template.
-% The template specifies a total width of 15.2 mm. Its two 7.6 mm title
-% columns are rendered as two parallel title lines without a printed divider.
+% Spine layout sheet based on the university's English doctoral Word template.
+% The template uses a 17.6 mm-wide bordered table. The title occupies two
+% separate vertical cells (7.6 mm and 10.0 mm); the remaining rows span both.
 \begin{titlepage}
 \thispagestyle{empty}
 \begin{center}
@@ -10,20 +10,28 @@
 \begingroup
 \setstretch{1.0}
 
-\begin{tabular}{|@{}c@{}|}
+\begin{tabular}{|@{}c@{}|@{}c@{}|}
 \hline
-\parbox[c][12.201cm][c]{1.52cm}{%
+\parbox[c][12.201cm][c]{0.76cm}{%
   \centering
   \rotatebox[origin=c]{-90}{%
-    \parbox{11.5cm}{%
-      \centering\fontsize{14}{14.5}\selectfont\bfseries
-      STRATA: Secure Trust-partitioned Anchoring\\
+    \parbox{11.3cm}{%
+      \centering\fontsize{12}{13}\selectfont\bfseries
       for Tiered constrained-IIoT Architecture
+    }%
+  }%
+}&
+\parbox[c][12.201cm][c]{1.00cm}{%
+  \centering
+  \rotatebox[origin=c]{-90}{%
+    \parbox{11.3cm}{%
+      \centering\fontsize{12}{13}\selectfont\bfseries
+      STRATA: Secure Trust-partitioned Anchoring
     }%
   }%
 }\\
 \hline
-\parbox[c][2.817cm][c]{1.52cm}{%
+\multicolumn{2}{|@{}c@{}|}{\parbox[c][2.817cm][c]{1.76cm}{%
   \centering
   \rotatebox[origin=c]{-90}{%
     \parbox{2.5cm}{%
@@ -31,26 +39,26 @@
       Thesis for\\Doctor of\\Philosophy
     }%
   }%
-}\\
+}}\\
 \hline
-\parbox[c][3.466cm][c]{1.52cm}{%
+\multicolumn{2}{|@{}c@{}|}{\parbox[c][3.466cm][c]{1.76cm}{%
   \centering
   \rotatebox[origin=c]{-90}{%
     \fontsize{14}{14.5}\selectfont\bfseries December 2026
   }%
-}\\
+}}\\
 \hline
-\parbox[c][0.91cm][c]{1.52cm}{\mbox{}}\\
+\multicolumn{2}{|@{}c@{}|}{\parbox[c][0.91cm][c]{1.76cm}{\mbox{}}}\\
 \hline
-\parbox[c][2.8cm][c]{1.52cm}{%
+\multicolumn{2}{|@{}c@{}|}{\parbox[c][2.8cm][c]{1.76cm}{%
   \centering
   \rotatebox[origin=c]{-90}{%
     \parbox{2.5cm}{%
-      \centering\fontsize{11}{11.5}\selectfont\bfseries
+      \centering\fontsize{12}{12.5}\selectfont\bfseries
       Chimeremma\\Sandra\\Amadi
     }%
   }%
-}\\
+}}\\
 \hline
 \end{tabular}
 \endgroup
