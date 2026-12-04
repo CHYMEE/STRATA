@@ -1044,7 +1044,7 @@ The missing split indices and client histograms are reproducibility limitations 
     Network emulation & GNS3 \\
     Host operating system & Xubuntu, Xfce desktop \\
     Aggregator hardware & 251.4~GB RAM, 3.9~TB storage \\
-    Constrained device profile & Client-side footprint of 0.17~MB model memory, 3.1~ms inference latency, 0.42~mJ per prediction, 167~kB update payload \\
+    Constrained device profile & Calculated float32 parameter storage of 0.167~MB; source-estimated peak inference memory below 0.6~MB; 3.1~ms inference and 6--9\% occupancy at 50 inferences/s on an ARM Cortex-A53 environment; estimated 0.42~mJ per prediction; 167~kB update payload \\
     Learning framework & Flower 1.9.0, TensorFlow 2.9.0, Anaconda Navigator 2.6.1 \\
     Behavioural model & Trimmed one-dimensional CNN-LSTM configured as in Table~\ref{tab:strata-hyper}; 57 input features on the internal set, softmax output over 8 classes on CIC-Collections2023 \\
     Federation size & Five clients, aggregated on a single host \\

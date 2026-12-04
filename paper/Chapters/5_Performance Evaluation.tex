@@ -105,12 +105,12 @@ federated training on non-identically distributed data is prone to.
 \subsection{Model Memory Footprint ($M_f$)}
 \label{sec:metric-memory}
 
-Storage demanded by the behavioural model is determined by its parameter count and numeric representation, given by Equation~\eqref{eq:m-memory}.
+Parameter storage demanded by the behavioural model is determined by its parameter count and numeric representation, given by Equation~\eqref{eq:m-memory}.
 \begin{equation}
 \label{eq:m-memory}
 M_f \;=\; \frac{P \times b}{10^{6}} ,
 \end{equation}
-where $P$ is the number of trainable parameters and $b$ the bytes per parameter, taken as four under single-precision encoding. Memory is the constraint that decides feasibility outright rather than gradually. A model exceeding the device budget cannot be deployed at any latency, so this metric determines whether behavioural scoring can occupy the stratum the architecture assigns it.
+where $P$ is the number of trainable parameters and $b$ is four bytes under float32 encoding. $M_f$ is model storage only. Peak inference memory additionally includes activations and runtime workspace; training memory further includes gradients, optimiser state, saved activations, framework buffers, and a local batch. These three quantities are not interchangeable.
 
 \subsection{Inference Latency ($T_{inf}$)}
 \label{sec:metric-latency}
@@ -140,12 +140,12 @@ where $\Phi$ is the number of floating-point operations per inference and $\vare
 \subsection{Communication Overhead ($C_{ov}$)}
 \label{sec:metric-comms}
 
-Uplink demand imposed by each federated round is expressed by Equation~\eqref{eq:m-comms}.
+Under the source study's accounting---one client update from each participant and one aggregated-model metadata commitment per communication round---uplink demand is
 \begin{equation}
 \label{eq:m-comms}
 C_{ov} \;=\; n \, s_{u} + s_{m} ,
 \end{equation}
-where $n$ is the number of participating clients, $s_{u}$ the size of a model update, and $s_{m}$ the size of the ledger metadata committed once for the round. Separating the two terms is deliberate, since it establishes what proportion of link consumption is attributable to the ledger rather than to learning, and therefore what the partition costs in bandwidth.
+where $n$ is the number of participating clients, $s_u$ the serialized model update, and $s_m$ the single ledger metadata packet for the aggregated round. The ledger share is $s_m/(ns_u+s_m)$. If a deployment instead commits one metadata record for every client update, the total becomes $n(s_u+s_m)$ and the ledger share is $s_m/(s_u+s_m)$. The retained experiment reports the once-per-round policy and does not measure the per-client alternative.
 
 \subsection{Transaction Throughput ($N_{tps}$)}
 \label{sec:metric-throughput}
@@ -485,38 +485,39 @@ Table~\ref{tab:res-budget} sets each measured quantity against the constraint it
   \footnotesize
   \setlength{\tabcolsep}{5pt}
   \renewcommand{\arraystretch}{1.3}
-  \caption{Measured resource demand of the behavioural module against the budget each quantity is constrained by.}
+  \caption{Reported resource demand of the behavioural module, distinguishing calculated, estimated, and measured quantities.}
   \label{tab:res-budget}
   \begin{tabularx}{\textwidth}{@{}
       >{\raggedright\arraybackslash}p{4.4cm}
       >{\raggedright\arraybackslash}p{3.0cm}
       >{\raggedright\arraybackslash}X@{}}
     \toprule
-    \textbf{Quantity} & \textbf{Measured} & \textbf{Constraint it sits against} \\
+    \textbf{Quantity} & \textbf{Value} & \textbf{Basis and condition} \\
     \midrule
-    Trainable parameters & 41{,}762 & Flash and working memory of microcontroller-class nodes \\
-    Model storage under single-precision encoding & 0.17~MB & Typical 1 to 2~MB device memory budget \\
-    Peak memory including activation buffers & Below 0.6~MB & The same budget, under inference load rather than at rest \\
-    Inference latency & 3.1~ms per sample & Timing of the control loop the device participates in \\
-    Processor occupancy at 50 inferences per second & 6 to 9\% & Headroom required by the measurement and actuation duties of the node \\
-    Energy per prediction & 0.42~mJ & Power budget of a battery or harvested supply \\
-    Federated update payload per round & 167~kB per client & Uplink capacity of low-rate industrial links \\
-    Ledger metadata per round & 180 to 220~bytes & The same uplink, shared with the learning traffic \\
+    Trainable parameters & 41{,}762 & Architecture count \\
+    Float32 parameter storage & 0.167~MB (reported as 0.17~MB) & Calculated as $41{,}762\times4$ bytes; excludes activations and runtime \\
+    Peak inference memory & Below 0.6~MB & Source estimate including temporary activations; not an instrumented RAM trace \\
+    Training memory & Not reported & Gradients, optimiser state, saved activations, framework workspace, and batch memory were not measured \\
+    Inference latency & 3.1~ms per sample & Average on an ARM Cortex-A53 environment; exact board, clock, batch setting, and run count not retained \\
+    Processor occupancy & 6 to 9\% & Source-reported on the same Cortex-A53 environment at 50 inferences/s \\
+    Energy per prediction & 0.42~mJ (estimate) & Computed from FLOPs using 1~mJ per 1{,}000 FLOPs; not measured at a power supply \\
+    Federated update payload & 167~kB per client per round & Serialized update size reported by the source study \\
+    Ledger metadata & 180 to 220~bytes per round & Transaction hash, round ID, and timestamp; one aggregate commitment per round in the reported accounting \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Peak memory is the decisive figure among these, and it is decisive in a way the others are not. Storage of 0.17~MB at rest rises to below 0.6~MB once activation buffers are allocated during inference, against a device budget of one to two megabytes, so the model occupies at most three fifths of the smaller budget and leaves the remainder to the application the node was installed to run. Latency and occupancy admit degradation, since a slower device can score less frequently and still function, but memory does not: a model exceeding the available allocation cannot be loaded at any inference rate, which makes this the quantity on which the placement decision stands or falls.
+The 0.167~MB calculation establishes compact parameter storage. The below-0.6~MB figure is an inference estimate rather than a measured peak, and it cannot be used as a training-memory value. Because client-side training was implemented through Flower/TensorFlow on the experimental host and its peak memory was not instrumented, the evidence supports compact storage and edge-class inference but does not establish that full local training fits a 1--2~MB microcontroller RAM budget.
 
-Processor occupancy between 6\% and 9\% at fifty inferences per second is the second constraint worth emphasising, because it is the one an industrial engineer will ask about first. A node whose primary duty is measurement and actuation cannot surrender its processor to a security function, and an occupancy figure in single digits leaves the schedule essentially intact. Energy at 0.42~mJ per prediction bears on a different deployment class, namely nodes drawing on battery or harvested supply, for which the relevant question is operating life rather than schedulability.
+The source reports 3.1~ms average inference and 6--9\% processor occupancy at 50 inferences/s on an ARM Cortex-A53 environment, but does not retain the exact board, clock, batch configuration, or repetition count. The 0.42~mJ value is an estimate obtained by multiplying the stated computational volume by an assumed 1~mJ per 1{,}000 FLOPs; it is not evidence from an instrumented device supply and cannot by itself determine battery life.
 
-The ledger contributes almost nothing to the uplink it shares with the learning traffic, and Figure~\ref{fig:res-uplink} shows the proportion directly. Each round carries a model update of approximately 167~kB per client, to which the ledger adds between 180 and 220 bytes of commitment metadata. At a single client that metadata is 0.132\% of the round; at ten clients it is 0.013\%, and the per-round uplink requirement remains below 1.7~MB, within the capacity of low-power wide-area, wireless local, and industrial Ethernet links alike. The share falls as clients are added because the commitment is made once per round rather than once per client, so the ledger overhead is amortised across the federation rather than multiplied by it, and a larger deployment pays proportionally less for participation than a smaller one.
+Under the reported one-aggregate-commitment-per-round policy, one client sends 167~kB of learning data and the round adds 180--220 bytes of ledger metadata, a ledger share of approximately 0.108--0.132\%. Five clients send 835~kB of updates plus the same 180--220 bytes, reducing the share to 0.022--0.026\%; ten send 1.67~MB plus 180--220 bytes, reducing it to 0.011--0.013\%. Across the evaluated five-client, twenty-round schedule, this accounting gives 16.7~MB of model updates and 3.6--4.4~kB of aggregate-commit metadata. If every client update were committed separately, metadata would instead be 0.9--1.1~kB per five-client round and 18--22~kB over twenty rounds, with a constant 0.108--0.132\% share. The 0.13\% headline is therefore the rounded upper bound, not the five-client measured share.
 
 This proportion is the correct one for the architecture. The ledger exists to commit evidence about behaviour, and an arrangement in which commitment consumed a material share of the link carrying that behaviour would have inverted the relationship between the two. The on-chain validation accompanying each commitment consumes 65{,}618 gas. The associated 0.11~s is measured in Instantiation~I from submission of an already validated model-update transaction to its commitment on the PureChain permissioned layer; it excludes local inference, federated training and aggregation, epoch waiting, relay, and public anchoring.
 \begin{figure}[!htbp]
   \centering
 \includegraphics[width=\textwidth]{figures/Picture28.png}
-  \caption{Per-round uplink composition at one, five and ten participating clients, split between the federated model update and the ledger commitment metadata, with the ledger share shown separately.}
+  \caption{Per-round uplink composition under the reported policy of one aggregate ledger commitment per round. A per-client commitment policy would produce the alternative accounting stated in the text.}
   \label{fig:res-uplink}
 \end{figure}
 Whether these figures are favourable in absolute terms is established by comparison. Table~\ref{tab:res-overhead} sets the behavioural module against architectures reported in comparable federated ledger-backed detection work.
@@ -536,20 +537,20 @@ Whether these figures are favourable in absolute terms is established by compari
       >{\raggedright\arraybackslash}p{1.3cm}
       >{\raggedright\arraybackslash}X@{}}
     \toprule
-    \textbf{Architecture} & \textbf{Parameters} & \textbf{$M_f$ (MB)} & \textbf{$T_{inf}$ (ms)} & \textbf{$E_{inf}$ (mJ)} & \textbf{$C_{ov}$ (kB)} & \textbf{Suitability} \\
+    \textbf{Architecture} & \textbf{Parameters} & \textbf{Storage (MB)} & \textbf{$T_{inf}$ (ms)} & \textbf{$E_{inf}$ (mJ)} & \textbf{Update (kB)} & \textbf{Suitability} \\
     \midrule
     Generative adversarial detector~\cite{enhanced} & 8.7\,M & 10.5 & 22.7 & 4.5 & 812 & High overhead \\
     EfficientNet-B0~\cite{FLBC-IDS} & 4.0\,M & 5.3 & 18.4 & 3.1 & 560 & High overhead \\
     Capsule autoencoder~\cite{Anitha2} & 1.2\,M & 1.8 & 11.2 & 1.9 & 240 & Medium \\
     Convolutional and multilayer hybrid~\cite{Metaverse} & 620\,k & 0.9 & 9.5 & 1.2 & 180 & Medium \\
-    Behavioural module & 41{,}762 & 0.17 & 3.1 & 0.42 & 167 & Lightweight \\
+    Behavioural module & 41{,}762 & 0.167 & 3.1 & 0.42 est. & 167 & Inference evidence only \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-The behavioural module is the least demanding architecture in the comparison on every column. Against the capsule autoencoder it carries roughly one twenty-ninth of the parameters, and against the generative adversarial detector roughly one two-hundredth. Inference is between three and seven times faster than the four comparators, at 3.1~ms against a range of 9.5 to 22.7~ms. Energy per prediction is between three and eleven times lower, at 0.42~mJ against 1.2 to 4.5~mJ. The update payload is the one column where the margin is slight, at 167~kB against 180~kB for the nearest comparator, which is expected since payload size follows parameter count only loosely once encoding overheads are included.
+The behavioural module has the smallest reported parameter count and serialized update in the comparison, and its source-reported ARM Cortex-A53 inference interval is the lowest. Energy values are model-based estimates reported under heterogeneous source assumptions rather than instrumented measurements on common hardware, so numerical energy ratios are not used as comparative evidence.
 
-The column that decides feasibility, however, is memory, and there the comparison is not a matter of degree. Only the behavioural module and the convolutional hybrid fall inside a one to two megabyte allocation at rest, and once activation buffers are accounted for the margin narrows further. The capsule autoencoder at 1.8~MB consumes the entire budget before inference begins; the two largest comparators exceed it several times over. An architecture built on any of the three cannot place scoring on a microcontroller-class node at all, and must therefore site behavioural evaluation at a gateway or in the cloud. Figure~\ref{fig:res-feasibility} plots the comparison against the budget directly.
+Parameter storage is the only memory quantity available consistently across the comparison. Only the behavioural module and the convolutional hybrid fall inside a one-to-two-megabyte allocation at rest; inference additionally requires activations and runtime workspace, and training requires still more state. The capsule autoencoder at 1.8~MB consumes the nominal budget before those allocations, while the two largest comparators exceed it several times over. These at-rest figures identify designs that require gateway- or server-class placement, but they do not by themselves prove microcontroller execution for the smaller models. Figure~\ref{fig:res-feasibility} therefore plots parameter storage against the budget rather than presenting an end-to-end memory measurement.
 
 
 \begin{figure}[!htbp]
@@ -995,7 +996,7 @@ The results in Table~\ref{tab:sota-detection} summarise the detection performanc
   \vspace{2pt}
   \parbox{\linewidth}{\footnotesize n/r: not reported by the cited work.}
 \end{table}
-The data indicate that the proposed architecture achieves an accuracy of 97.70\% and a recall of 97.70\%, which is only slightly lower than the 99.97\% reported by the capsule autoencoder and the 99.28\% reported by the metaverse-targeted approach. The margin against the strongest entry is 2.27 percentage points. That margin is a direct consequence of model size: the capsule autoencoder carries 1.2 million parameters against the 41{,}762 of the proposed module and requires 1.8~MB of memory against 0.17~MB, so the accuracy it attains is available only at a footprint exceeding the budget of a microcontroller-class industrial node. Nevertheless, the proposed architecture exceeds the two remaining approaches that report accuracy, at 94.00\% and 90.46\%, and of the three entries targeting industrial deployment it is one of only two to report accuracy at all. It is also the only entry reporting identical accuracy and recall.
+The data indicate that the proposed architecture achieves an accuracy of 97.70\% and a recall of 97.70\%, which is lower than the 99.97\% reported by the capsule autoencoder and the 99.28\% reported by the metaverse-targeted approach. The margin against the strongest entry is 2.27 percentage points. The proposed module uses 41{,}762 parameters and 0.167~MB of float32 parameter storage, whereas the capsule autoencoder carries 1.2 million parameters and reports 1.8~MB. This comparison establishes a storage--accuracy trade-off; it does not establish causation or complete runtime-memory fit because activation, workspace, and training-memory measurements are unavailable for the comparators. Nevertheless, the proposed architecture exceeds the two remaining approaches that report accuracy, at 94.00\% and 90.46\%, and of the three entries targeting industrial deployment it is one of only two to report accuracy at all. It is also the only entry reporting identical accuracy and recall.
  
 Secondly, in terms of balance between the two error types, the proposed architecture returns accuracy and recall at the same value while all four approaches reporting both exhibit some divergence between them, ranging from 0.02 to 1.00 percentage points. Thirdly, in terms of target system, three of the eight approaches address industrial deployment specifically, and of those the proposed architecture is the only one evaluated on industrially generated traffic in addition to a public benchmark.
 
@@ -1036,14 +1037,15 @@ The results in Table~\ref{tab:sota-blockchain} highlight the blockchain-level ch
 The proposed architecture consumes 65{,}618 gas for model commitment, which is only slightly higher than the 63{,}007 reported by the single approach that quantifies transaction cost. Nevertheless, that approach is the only one of eight to report any blockchain-level cost at all, none of the eight reports a contract security assessment, and none reports support for constrained nodes. All eight employ a distributed ledger and seven leave its cost unquantified, so the practical viability of those deployments remains undetermined regardless of the detection accuracy reported.
 The implemented behavioural-ledger subsystem reports 65{,}618 gas for commitment, assessment across
 six contract-vulnerability classes with no critical or high-severity finding
-detected, and a device profile of 41{,}762 parameters at 0.17~MB with an
-inference latency of 3.1~ms. These values characterise that connected subsystem;
+detected, and a device profile of 41{,}762 parameters requiring 0.167~MB of
+float32 storage, with a reported inference latency of 3.1~ms on the Cortex-A53
+environment. These values characterise that connected subsystem;
 they do not include the separately evaluated identity module or its unimplemented
 ledger bridge.
 
 \subsection{Discussion of Comparative Performance}
 \label{sec:sota-discussion}
-Based on the presented comparative analysis, the proposed architecture achieves a detection accuracy of 97.70\% with recall at the same value, a commitment cost of 65{,}618 gas at a finalisation latency of 0.11~s, assessment across six contract-vulnerability classes with no critical or high-severity finding detected, and a device footprint of 0.17~MB at 3.1~ms per inference. Approaches attaining higher raw accuracy do so with models between fifteen and roughly one hundred times larger. All but one of them exceed the memory available on microcontroller-class industrial nodes, which confines behavioural evaluation to a gateway or a server, and the one that fits at rest, at 0.9~MB, leaves little headroom once activation buffers are allocated.
+Based on the presented comparative analysis, the proposed architecture achieves a detection accuracy of 97.70\% with recall at the same value, a commitment cost of 65{,}618 gas at a finalisation latency of 0.11~s, assessment across six contract-vulnerability classes with no critical or high-severity finding detected, and 0.167~MB of parameter storage with 3.1~ms inference on the reported Cortex-A53 environment. Approaches attaining higher raw accuracy use models between fifteen and roughly one hundred times larger. Their reported at-rest sizes narrow or exceed a one-to-two-megabyte allocation, but the absence of consistently measured inference and training memory prevents a complete device-fit comparison.
 Jointly characterising the implemented detector and permissioned-ledger deployment against the resource constraints of industrial edge hardware distinguishes that subsystem from approaches reporting either layer in isolation. The comparison supports deployability of the behavioural-ledger path under the tested conditions; it does not establish deployment of the complete STRATA architecture.
 
 
@@ -1124,7 +1126,7 @@ Across placement strategies, cloud placement achieves the highest throughput at 
 \section{Summary of Results}
 \label{sec:eval-summary}
 
-The component results show that a 41{,}762-parameter, 0.17~MB behavioural model can produce within-dataset accuracy between 96.84\% and 97.70\% under the reported setups, while the permissioned layer records a 0.11~s finalisation interval under its stated assumptions. These are separate feasibility results. They do not constitute a cross-dataset generalisation test or an integrated identity-to-public-ledger experiment.
+The component results show that a 41{,}762-parameter behavioural model, requiring 0.167~MB of float32 parameter storage, can produce within-dataset accuracy between 96.84\% and 97.70\% under the reported setups, while the permissioned layer records a 0.11~s finalisation interval under its stated assumptions. These are separate feasibility results. They do not constitute a cross-dataset generalisation test, a complete training-memory measurement, or an integrated identity-to-public-ledger experiment.
 
 The component studies indicate that high-frequency behavioural metadata can be handled on a permissioned layer while low-frequency anchoring is assigned to a separate public layer. In the withdrawal simulation, the updated status reaches permissioned Fabric confirmation in 1.8~s and the reported success rate remains above 95\% across the tested device range. External publication is later: the separate stable-network experiment reports 2.1~s relay latency and 13.7~s Ethereum-side confirmation, while the complete three-block public-finality interval is not reconstructible from the retained record.
 
@@ -1152,10 +1154,10 @@ Table~\ref{tab:rq-answers} draws the results of this chapter together against th
     \toprule
     \textbf{RQ} & \textbf{Principal evidence} & \textbf{Reported in} & \textbf{Answer} \\
     \midrule
-    RQ1 & Permissioned finalisation in 0.11~s with no confirmation depth; ledger metadata at 0.13\% of the learning uplink; public-layer cost governed by the revocation rate rather than traffic volume; anchoring raises Fabric throughput from 80 to 94~tx/s
+    RQ1 & Permissioned finalisation in 0.11~s with no confirmation depth; ledger metadata up to 0.13\% under one aggregate commitment per round (0.022--0.026\% for the evaluated five-client round); public-layer cost governed by commitment frequency; anchoring raises Fabric throughput from 80 to 94~tx/s
         & Sections~\ref{sec:eval-resource}, \ref{sec:eval-ledger}, \ref{sec:eval-substrate}
         & Yes: partitioning delivers verifiable security within device and ledger budgets \\
-    RQ2 & 41{,}762 parameters at 0.17~MB (peak below 0.6~MB), 3.1~ms inference, 6 to 9\% processor occupancy; separately trained within-dataset accuracy 96.84 to 97.70\%; federation costs at most 0.003 in F1
+    RQ2 & 41{,}762 parameters at 0.167~MB storage; source-estimated peak inference memory below 0.6~MB; training memory not measured; 3.1~ms inference and 6 to 9\% processor occupancy on Cortex-A53; separately trained within-dataset accuracy 96.84 to 97.70\%
         & Sections~\ref{sec:eval-evidence} to~\ref{sec:eval-resource}
         & Yes, on edge-class hardware; energy figure estimated rather than instrumented \\
     RQ3 & Exact reconstruction and shared-secret agreement in the tested delivery path; a 768-byte Kyber-sized buffer reduced to 410~bytes (46.6\%) only under retained-buffer, controlled-mutation reuse; identifiers of 128 bits and above
