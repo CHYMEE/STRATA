@@ -21,7 +21,7 @@ Accuracy quantifies the proportion of traffic samples assigned to their correct 
 \label{eq:m-accuracy}
 A_{cc} \;=\; \frac{t_p + t_n}{t_p + t_n + f_p + f_n} ,
 \end{equation}
-where $t_p$ and $t_n$ are correct positive and negative predictions, and $f_p$ and $f_n$ are incorrect positive and negative predictions respectively. Accuracy is reported for completeness and comparability with prior work, but it is not the governing metric in this evaluation, since industrial traffic is dominated by normal behaviour and a detector predicting the majority class alone would score highly while supplying no usable evidence.
+For the multiclass models, accuracy is the total diagonal count of the $C\times C$ confusion matrix divided by the total sample count. The binary notation in Equation~\eqref{eq:m-accuracy} is equivalent only after collapsing all attack classes into one positive class. Accuracy is reported for completeness, but a majority-class detector can score highly while supplying no usable attack evidence.
 
 \subsection{Precision ($P_r$)}
 \label{sec:metric-precision}
@@ -31,7 +31,7 @@ Precision quantifies the proportion of samples flagged as anomalous that are gen
 \label{eq:m-precision}
 P_r \;=\; \frac{t_p}{t_p + f_p} ,
 \end{equation}
-where $t_p$ and $f_p$ retain their earlier meanings. Precision carries particular weight in this architecture because behavioural evidence drives credential withdrawal. A low-precision detector supplies evidence that accumulates against healthy devices, and withdrawal being terminal, the cost of that error is a device removed from service and an enrolment repeated.
+For the operational binary interpretation, ``positive'' means any attack class and ``negative'' means normal traffic; $t_p$ is therefore an attack predicted as any attack and $f_p$ is normal traffic predicted as any attack. In a multiclass report, precision is first computed one-versus-rest for each class and a single model-level value must be labelled micro, macro, or support-weighted.
 
 \subsection{Sensitivity ($R_c^{+}$)}
 \label{sec:metric-sensitivity}
@@ -41,7 +41,7 @@ Sensitivity, equivalently positive recall, quantifies the proportion of genuinel
 \label{eq:m-sensitivity}
 R_c^{+} \;=\; \frac{t_p}{t_p + f_n} ,
 \end{equation}
-where $f_n$ denotes anomalous samples the model failed to flag. A high sensitivity value indicates that compromised behaviour is detected rather than absorbed into the normal class, which determines whether the trust score declines at all when a device is misbehaving.
+Under the normal-versus-attack collapse, $f_n$ denotes any attack predicted as normal. For multiclass recall, each named class is treated as positive against all others and a model-level value requires an explicit micro, macro, or support-weighted averaging rule.
 
 \subsection{Specificity ($R_c^{-}$)}
 \label{sec:metric-specificity}
@@ -51,7 +51,7 @@ Specificity quantifies the proportion of normal traffic correctly recognised as 
 \label{eq:m-specificity}
 R_c^{-} \;=\; \frac{t_n}{t_n + f_p} ,
 \end{equation}
-where $t_n$ and $f_p$ are correct and incorrect negative predictions. Specificity governs the stability of the credential population. A deployment with thousands of devices reporting continuously will accumulate false positives in proportion to its size, so specificity determines how much healthy traffic is misread as evidence against a device over an operating period.
+Here the negative class is explicitly normal traffic: $t_n$ is normal predicted as normal and $f_p$ is normal predicted as any attack. Specificity therefore has a defined operational basis only after multiclass predictions are collapsed into normal versus attack.
 
 \subsection{False Positive and False Negative Rates ($F_{pr}$, $F_{nr}$)}
 \label{sec:metric-error-rates}
@@ -62,7 +62,7 @@ The error rates express the complements of the two preceding metrics directly, a
 F_{pr} \;=\; \frac{f_p}{f_p + t_n} , \qquad
 F_{nr} \;=\; \frac{f_n}{f_n + t_p} ,
 \end{equation}
-where $F_{pr}$ is the proportion of normal samples wrongly flagged and $F_{nr}$ the proportion of anomalous samples wrongly cleared. These two rates bound the two failure modes of the withdrawal mechanism: wrongful withdrawal of a healthy device is governed by $F_{pr}$, and retention of a compromised device is governed by $F_{nr}$.
+where $F_{pr}$ is the proportion of normal samples predicted as any attack and $F_{nr}$ the proportion of all attack samples predicted as normal. Reproducing either value requires absolute class counts and unrounded confusion counts; a row-normalised matrix alone is insufficient when attack classes have unequal support.
 
 \subsection{F1-score ($F_1$)}
 \label{sec:metric-f1}
@@ -80,6 +80,8 @@ the asymmetric operational costs of false withdrawal and missed compromise.
 Accordingly, F1 should be interpreted together with specificity, the
 false-positive and false-negative rates, and an assessment of the calibration of
 the confidence scores that drive the trust update.
+
+For a multiclass model, per-class F1 is computed one-versus-rest. A single model-level F1 must be labelled micro, macro, or support-weighted and must use precision and recall on the same aggregation basis. The source studies did not preserve the averaging option used for their model-level values. Those values are therefore labelled source-reported below rather than assigned an inferred aggregation method.
 
 \subsection{Cross-Entropy Loss ($\mathcal{L}$)}
 \label{sec:metric-loss}
@@ -311,21 +313,39 @@ Behavioural scoring supplies the evidence on which subsequent decisions depend. 
     \bottomrule
   \end{tabularx}
   \vspace{2pt}
-  \parbox{\linewidth}{\footnotesize n/r: not reported for that dataset. NSL-KDD values are those of the published realisation~\cite{amadi2026symmetric}, in which precision, recall, and F1 are reported as model-level scores, while the false positive and false negative rates are derived from the normalised five-class confusion matrix. Because the two sets are computed on different bases, F1 is not the harmonic mean of the tabulated precision and recall, and the false negative rate is not the complement of the tabulated recall.}
+  \parbox{\linewidth}{\footnotesize n/r: not reported. All non-accuracy values are source-reported. The source studies do not state whether model-level precision, recall, and F1 are micro, macro, or support-weighted. The NSL-KDD source attributes FPR and FNR to a normalised five-class matrix, but the retained matrix is rounded and lacks class counts; the reported 1.90\% and 0.70\% cannot be reproduced from it under the normal-versus-attack definitions above.}
+\end{table}
+
+\begin{table}[!htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Availability of class counts for reproducing the detection metrics.}
+  \label{tab:class-counts}
+  \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Evaluation} & \textbf{Available counts} & \textbf{Reproducibility consequence} \\
+    \midrule
+    CIC-Collections2023 & Source corpus: 9{,}167{,}581 rows; exact rows and class counts in the evaluated folds not retained & Accuracy, aggregated recall, and F1 cannot be recomputed from the thesis artefacts \\
+    Internal IIoT & 2{,}500 normal, 1{,}030 DoS, 740 port-scan, 730 brute-force before splitting & Input prevalence is reproducible; fold assignments, predictions, and confusion counts are not retained, so reported metrics cannot be recomputed \\
+    NSL-KDD & 10{,}000-record stratified subset; 8{,}000 train and 2{,}000 test; per-class counts and predictions not retained & The rounded normalised matrix describes proportions by true class but cannot recover integer counts or support-weighted binary rates \\
+    \bottomrule
+  \end{tabularx}
 \end{table}
  
 The separately trained models produced headline accuracies from 96.84\% to 97.70\%. The public CIC evaluation reported 97.70\% accuracy and F1, while the internally generated set reported 96.84\% accuracy and 96.52\% F1. The internal set is a controlled statistical generator rather than captured industrial traffic, so it cannot be described as containing observed device noise, protocol variation, or incident behaviour. The small numerical spread is descriptive only: because the datasets, class sets, splits, and in the NSL-KDD case the training arrangement differ, it does not show that one trained model is insensitive to dataset-specific patterns.
  
-Secondly, for sensitivity, the findings in Table~\ref{tab:res-detection} indicate that positive recall ranges between 96.33\% and 98.20\%, implying that compromised behaviour is detected rather than absorbed into the normal class. The highest sensitivity, 98.20\% on NSL-KDD, is accompanied by the lowest precision in the table at 95.10\%. That pairing is the expected trade and is the direction an isolation mechanism should favour, since a device wrongly flagged accumulates evidence gradually and may recover, whereas a device wrongly cleared continues to operate under a credential the architecture still honours.
+Secondly, the source-reported model-level recall values range from 96.33\% to 98.20\%. Because the source studies do not state the averaging rule, the 98.20\% NSL-KDD recall and 95.10\% precision cannot be combined or interpreted as a binary normal-versus-attack trade-off without the underlying predictions.
 
  \begin{figure}[!htbp]
   \centering
 \includegraphics[width=0.72\textwidth]{figures/Picture22.png}
-  \caption{Accuracy, recall and F1-score of the behavioural module, closely aligned across the public benchmark and the internal industrial set.}
+  \caption{Source-reported accuracy, recall, and F1 for separately trained CIC and internal-set models. The aggregation method for recall and F1 was not retained.}
   \label{fig:res-envelope}
 \end{figure}
 
-Thirdly, the error rates bound the two failure modes of the withdrawal mechanism directly. A false positive rate of 1.90\% and a false negative rate of 0.70\% were recorded on the dataset for which both are reported. The false positive figure governs the stability of the credential population, determining how much healthy traffic is misread as evidence against a device over an operating period, and the false negative figure governs exposure, determining the proportion of anomalous behaviour that never reaches the trust score at all. Most misclassifications corresponded to transient network bursts labelled as denial-of-service traffic, which is the benign direction for this failure to take, since a burst misread as an attack degrades a trust score recoverably while an attack misread as a burst does not.
+Thirdly, the NSL-KDD source reports a false positive rate of 1.90\% and a false negative rate of 0.70\%. These are retained for traceability but are not treated as independently reproduced results: the source does not provide absolute confusion counts or class supports, and the displayed rounded matrix does not yield those percentages under a normal-versus-attack collapse. The source also attributes most misclassifications to transient bursts labelled as denial-of-service traffic, but the retained artefacts do not include sample-level predictions needed to verify that attribution.
  
 Fourthly, Figure~\ref{fig:res-envelope} shows that separately trained models produced similarly shaped aggregate metric profiles on CIC and the internal set. This is a descriptive comparison, not a transfer test. It cannot establish cross-dataset generalisation, and it cannot establish robustness to non-identically distributed clients because the client-allocation rule and class histograms were not retained.
 Lastly, per-class behaviour determines whether the aggregate figures can be relied upon at all, since a detector carrying its average on the dominant class supplies evidence that is systematically weakest exactly where an adversary operates. Figure~\ref{fig:res-perclass} reports per-class F1 on the public benchmark and the normalised confusion structure on NSL-KDD, the two being different quantities and not directly comparable to one another.
@@ -335,9 +355,30 @@ Lastly, per-class behaviour determines whether the aggregate figures can be reli
   \caption{Per-class F1-score on CIC-Collections2023 (a) and the normalised confusion matrix on NSL-KDD (b).}
   \label{fig:res-perclass}
 \end{figure}
- 
 
-Detection capability is uniform across attack categories rather than concentrated in the dominant class. On the public benchmark the strongest class is denial of service at 98.20\% and the weakest is infiltration at 96.30\%, a spread of 1.90 percentage points. On NSL-KDD the diagonal runs from 0.99 for normal traffic to 0.96 for probe activity, a spread of 3.00 percentage points, with no class below 0.96. Infiltration and probe activity occupying the lower positions is consistent with their character, since both are low-volume categories whose traffic most closely resembles ordinary operation and both are consequently the categories a volumetric detector would miss. The off-diagonal structure confirms that the residual confusion is small and evenly distributed rather than systematic, since no off-diagonal cell exceeds 0.02 and no class loses more than four per cent of its samples in total. Withdrawal decisions therefore rest on evidence whose reliability does not depend on which attack a device is subject to.
+\begin{table}[!htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \renewcommand{\arraystretch}{1.15}
+  \caption{Row-normalised NSL-KDD confusion values transcribed from Figure~\ref{fig:res-perclass}; rows are true classes and columns are predicted classes.}
+  \label{tab:nsl-normalised-confusion}
+  \begin{tabular}{@{}lccccc@{}}
+    \toprule
+    & \textbf{DoS} & \textbf{Probe} & \textbf{R2L} & \textbf{U2R} & \textbf{Normal} \\
+    \midrule
+    DoS    & 0.97 & 0.02 & 0.00 & 0.00 & 0.01 \\
+    Probe  & 0.01 & 0.96 & 0.02 & 0.00 & 0.01 \\
+    R2L    & 0.00 & 0.01 & 0.97 & 0.01 & 0.01 \\
+    U2R    & 0.00 & 0.00 & 0.01 & 0.97 & 0.02 \\
+    Normal & 0.01 & 0.00 & 0.00 & 0.00 & 0.99 \\
+    \bottomrule
+  \end{tabular}
+  \vspace{2pt}
+  \parbox{\linewidth}{\footnotesize Values are rounded to two decimals. Absolute test-set class counts and the unrounded prediction matrix were not retained; this table is insufficient to reproduce integer confusion counts, aggregate precision/recall/F1, or the reported binary FPR/FNR.}
+\end{table}
+
+The reported per-class values are high but cannot establish support-independent uniformity without the underlying counts. On the public benchmark the displayed per-class F1 ranges from 98.20\% for denial of service to 96.30\% for infiltration. In the rounded NSL-KDD matrix, diagonal proportions range from 0.99 for normal traffic to 0.96 for probe activity. Table~\ref{tab:nsl-normalised-confusion} makes the displayed matrix explicit while preserving its limitation: rare and common classes contribute equally to a row-normalised visual even when their sample counts differ substantially.
 Taken together, the reported aggregate and per-class results show strong within-dataset predictive performance under the evaluated procedures. Their use in a terminal decision remains conditional on reproducing the splits and validating the trained model on traffic from the intended deployment.
 
 
@@ -809,7 +850,7 @@ Elapsed time from the decision to withdraw to its confirmation on the ledger det
   \footnotesize
   \setlength{\tabcolsep}{5pt}
   \renewcommand{\arraystretch}{1.3}
-  \caption{Revocation latency and the detection quality sustained during isolation.}
+  \caption{Revocation latency and source-reported detector values carried into the isolation evaluation.}
   \label{tab:iso-latency}
   \begin{tabularx}{\textwidth}{@{}
       >{\raggedright\arraybackslash}p{5.4cm}
@@ -821,16 +862,16 @@ Elapsed time from the decision to withdraw to its confirmation on the ledger det
     Revocation latency, flag to ledger confirmation & 1.8 $\pm$ 0.2~s & Mean over five trials \\
     Chaincode updates per revocation & Two signed updates & Per revocation event \\
     Cross-chain confirmations per revocation & One relay confirmation & Per revocation event \\
-    Detection accuracy during isolation runs & 97.40\% & Same runs \\
-    False positive rate & 1.90\% & Same runs \\
-    False negative rate & 0.70\% & Same runs \\
+    Detector accuracy & 97.40\% & Source-reported; isolation prediction log not retained \\
+    False positive rate & 1.90\% & Source-reported; absolute confusion counts not retained \\
+    False negative rate & 0.70\% & Source-reported; absolute confusion counts not retained \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 Confirmation completes in 1.8~s with a spread of 0.2~s across trials, and each revocation requires two signed chaincode updates and one cross-chain relay confirmation. The narrowness of that spread matters as much as its magnitude, since a withdrawal path whose latency varied widely would leave the exposure interval unpredictable even where its mean was acceptable. The 1.8~s is measured to confirmation of the updated device status on the permissioned ledger, which is the point at which consortium participants stop honouring the credential. Publication to relying parties outside the consortium follows asynchronously through the relay, at 2.1~s between substrates under stable conditions (Table~\ref{tab:trilemma-close}), together with the confirmation depth of the public chain. The 1.8~s is also not directly comparable with the 0.11~s finalisation reported earlier, since the two were measured on different instantiations; the larger figure reflects the two signed chaincode updates each withdrawal requires on the Fabric realisation rather than a cost of the withdrawal path as such.
  
-Detection quality during those runs is unchanged from the figures reported for the behavioural stratum, at 97.40\% accuracy with a false positive rate of 1.90\% and a false negative rate of 0.70\%. That invariance is the second half of what this subsection must establish, since a mechanism that isolated reliably while degrading detection would have traded one capability for another. The false positive rate bounds the cost of the mechanism in the other direction: it is the proportion of clean behaviour misread as evidence, and under an additive law those misreadings are absorbed by the normal increment across subsequent cycles rather than accumulating, so isolated false positives do not drive a healthy device toward the threshold. 
+The isolation runs reuse the source study's reported 97.40\% accuracy, 1.90\% false positive rate, and 0.70\% false negative rate rather than presenting a separate prediction log. The latter two values cannot be reproduced from the retained rounded confusion matrix, so unchanged detection during isolation is a source-reported condition rather than an independently verified invariance result.
 Reliability of the mechanism under load is reported in Figure~\ref{fig:iso-scale}, which gives the proportion of detected anomalies resulting in a completed withdrawal across device populations and placement strategies.
 
 \begin{figure}[!htbp]
@@ -844,7 +885,7 @@ Withdrawal succeeds for 98.1\% of detected anomalies at a hundred devices, 96.9\
 
 Placement tells a different story and exposes the one configuration that underperforms. Cloud placement achieves 98.7\% and hybrid placement 96.4\%, while edge-only placement falls to 92.5\%, below the level sustained by every permissioned configuration in the first panel. The explanation is consistent with the resource evidence presented earlier: an edge-only arrangement performs both evaluation and the assembly of the withdrawal record on the constrained device, and the same budgets that make behavioural scoring affordable there leave little headroom for the additional signing and relay work a withdrawal requires. Hybrid placement, which keeps evaluation at the edge and moves finalisation off it, recovers most of that margin at a cost of 2.3 percentage points against cloud placement, and it is the arrangement the architecture adopts.
 
-Additive evidence accumulation therefore isolates a misbehaving device dependably and without cost to detection. The decline under sustained compromise is linear and its duration computable in advance, two triggers cover gradual and abrupt compromise respectively, confirmation reaches the ledger in 1.8~s with a spread of 0.2~s, success remains above 95\% across a tenfold increase in device population, and accuracy, false positive rate, and false negative rate are unchanged from those reported for the behavioural stratum operating without isolation under way.
+Within the withdrawal simulation, additive evidence accumulation produces a linear decline under sustained compromise, two triggers cover gradual and abrupt compromise, permissioned-ledger confirmation reaches 1.8~s with a spread of 0.2~s, and success remains above 95\% across the tested device range. The accompanying accuracy and error rates are values carried from the source detector evaluation, not independently recomputed isolation-run metrics.
 
 
 \subsection{Substrate-Independent Realisation of the Partition}
@@ -1122,7 +1163,7 @@ Table~\ref{tab:rq-answers} draws the results of this chapter together against th
     RQ4 & The same partition realised on PureChain NSL and on Fabric with Ethereum, sharing no consensus, execution, or cost model; boundary content limited to digests in both
         & Section~\ref{sec:eval-substrate}
         & Yes, on two substrate pairs; a general characterisation remains open \\
-    RQ5 & Two independent withdrawal triggers; confirmation in 1.8~$\pm$~0.2~s; success of 95.2\% or more up to 1{,}000 devices; detection unchanged during isolation (97.40\%, false positive rate 1.90\%); no critical or high-severity contract finding detected across six assessed classes
+    RQ5 & Two independent withdrawal triggers; confirmation in 1.8~$\pm$~0.2~s; success of 95.2\% or more up to 1{,}000 devices; source-reported detector accuracy 97.40\% (binary error rates not reproducible from retained counts); no critical or high-severity contract finding detected across six assessed classes
         & Sections~\ref{sec:eval-security}, \ref{sec:eval-isolation}, \ref{sec:sota-robustness}
         & Yes, within the evaluated threat model; inference attacks on model updates not mitigated \\
     \bottomrule
