@@ -804,9 +804,12 @@ its authorities remain both honest and available.
 \subsection{Reliability-Aware Consensus: PoA\textsuperscript{2} and SAM+}
 \label{subsec:poa2-sam}
 
-Static Proof-of-Authority treats every authority as permanently trustworthy, so
-a single compromised or offline authority degrades both liveness and safety.
-Reliability-aware consensus removes that assumption by making authority dynamic.
+Static Proof-of-Authority treats every authority as permanently trustworthy and
+available. An offline authority reduces liveness, whereas a compromised
+authority presents a distinct safety risk. Reliability-aware membership
+addresses observed availability by making authority dynamic; it does not by
+itself identify a validator that remains responsive while signing malicious or
+conflicting content.
 Proof-of-Authority-and-Association augments each validator's fixed authority
 with a reliability score that reflects its recent operational consistency: a
 block is accepted once the weighted signatures of the active validators cross an
@@ -814,8 +817,12 @@ acceptance threshold, and validators are promoted from or demoted to a standby
 set according to a moving average of their signing history, with a gap condition
 between the least reliable active and the most reliable standby validator
 triggering replacement~\cite{kim2025proof}. The result is a self-healing
-validator set that tolerates degraded authorities without surrendering the
-deterministic finality that constrained, mission-critical operation requires. A
+validator set that tolerates crash, omission, and communication-related
+degradation without surrendering the deterministic finality that constrained,
+mission-critical operation requires. Resistance to malicious signing
+additionally depends on quorum intersection, honest validation, and
+non-equivocation assumptions; attribution after the fact is not equivalent to
+Byzantine-fault tolerance. A
 companion mechanism, Smart Auto-Mining Plus (SAM+), regulates block production
 by adjusting the mining difficulty to the observed network load, so that the
 fast layer neither idles under light traffic nor saturates its validators during

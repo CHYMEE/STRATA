@@ -62,7 +62,7 @@ The framework serves a set $\mathcal{D}=\{d_1,\dots,d_n\}$ of resource-constrain
 
 The behavioural trust stratum scores device conduct in real time. A lightweight federated CNN--LSTM intrusion-detection engine evaluates network and metadata behaviour and emits a per-window trust score $q_i \in [0,1]$, committed at device rate on the fast permissioned layer (NSL-L2) so that the verdict is recorded rather than left on the host that computed it. The full detection design is given in Section~\ref{sec:strata-trust}.
 
-The consensus and coordination stratum finalises those commitments. Permissioned finalisation uses the Proof-of-Authority-and-Association protocol on the coordination layer (NSL-L1), with block production paced by the Smart Auto-Mining Plus mechanism, tolerating up to $f=\lfloor (N-1)/2 \rfloor$ faulty or unavailable validators for $N$ authorities. Deterministic finality bounds the latency of a behavioural decision without exposing it publicly.
+The consensus and coordination stratum finalises those commitments. Permissioned finalisation uses the Proof-of-Authority-and-Association protocol on the coordination layer (NSL-L1), with block production paced by the Smart Auto-Mining Plus mechanism. Its measured degradation results concern validators that crash, omit signatures, or become unreachable; the admissible unavailable weight depends on the configured acceptance threshold as specified in Equation~\eqref{eq:poa2-fault}. Malicious signing is a separate safety case and is not inferred from the availability result. Deterministic finality bounds the latency of a behavioural decision only while the protocol's quorum and non-equivocation assumptions hold.
 
 The public anchoring stratum carries only what external accountability requires. Compact digests of finalised state and revocation proofs cross the trust-partition boundary and are committed to an open layer (Augmented-L1), cross-chain-anchored to a public chain where interoperability demands it. Payloads never cross; only proofs do, which preserves confidentiality while enabling open verification. The anchoring design appears in Section~\ref{sec:strata-anchor}.
 
@@ -124,7 +124,7 @@ Theorem~\ref{thm:verifiability} is the formal counterpart of the placement argum
       & Federated CNN--LSTM behavioural trust scoring on the fast permissioned layer
       & Mutable verdict & RQ2 \\
     Stratum~2 \newline Consensus \& Coordination
-      & Permissioned finalisation via PoA$^2$ and SAM+; fault bound $f=\lfloor(N{-}1)/2\rfloor$
+      & Permissioned finalisation via PoA$^2$ and SAM+; weighted crash/omission bound set by $\theta$
       & Placement (speed) & RQ1 \\
     Stratum~3 \newline Public Anchoring
       & Digest anchoring and cross-chain commitment of proofs
@@ -171,7 +171,7 @@ The strata and planes are specified individually in the sections that follow, be
     $S_i(t)$, $\mu_S$ & Anomaly streak counter; streak limit & Eq.~\eqref{eq:revoke-condition} \\
     $\omega_i$, $\theta$ & Validator authority weight; weighted acceptance threshold & Eq.~\eqref{eq:poa2-accept} \\
     $\rho_i(t)$, $\gamma$ & Validator reliability; reliability decay factor & Eq.~\eqref{eq:poa2-reliability} \\
-    $N$, $f$ & Active validator count; tolerated faulty validators & Eq.~\eqref{eq:poa2-fault} \\
+    $N$, $f_{\mathrm{crash}}$ & Active validator count; equal-weight crash/omission liveness bound & Eq.~\eqref{eq:poa2-fault} \\
     $E$, $\lambda$ & Epoch span; verdict arrival rate & Definition~\ref{def:epoch} \\
     $R_k$, $\mathcal{C}_k$ & Epoch root; public commitment for epoch $k$ & Eqs.~\eqref{eq:merkle-root}, \eqref{eq:anchor-tuple} \\
     $\pi$ & Evidence bundle supporting a revocation & Eq.~\eqref{eq:revoke} \\
@@ -378,19 +378,19 @@ Figure~\ref{fig:strata-ecosystem} shows the five components that realise both st
 
 \subsection{Consensus and Coordination}
 \label{sec:strata-consensus}
-Acceptance at the permissioned layer is decided by weighted authority rather than by expended work. Each validator $i$ in the active set $\mathcal{A}$ carries an authority weight $\omega_i$ that encodes both its institutional standing in the consortium and its observed operational reliability. A candidate block $B$ is committed when the weighted signatures it carries clear a fixed acceptance threshold:
+Acceptance at the permissioned layer is decided by weighted authority rather than by expended work. Each validator $i$ in the active set $\mathcal{A}$ carries an authority weight $\omega_i$ that encodes both its institutional standing in the consortium and its observed operational reliability, with $\sum_{i\in\mathcal{A}}\omega_i=1$ for a fixed decision epoch. A candidate block $B$ is committed when the weighted signatures it carries clear a fixed acceptance threshold:
 \begin{equation}
 \label{eq:poa2-accept}
 \sum_{i \in \mathcal{A}} \omega_i \, \mathrm{sig}_i(B) \;\geq\; \theta ,
 \end{equation}
-where $\mathrm{sig}_i(B) \in \{0,1\}$ indicates whether validator $i$ signed $B$, $\omega_i \in [0,1]$ is the normalised authority weight of validator $i$, and $\theta$ is the acceptance threshold, set so that commitment requires a supermajority of weighted authority rather than a simple majority of nodes.
+where $\mathrm{sig}_i(B) \in \{0,1\}$ indicates whether validator $i$ signed $B$, $\omega_i \in [0,1]$ is the normalised authority weight of validator $i$, and $\theta$ is the acceptance threshold, set so that commitment requires a supermajority of weighted authority rather than a simple majority of nodes. This rule is an acceptance condition, not by itself a Byzantine-consensus proof. It assumes authenticated validator identities and unforgeable signatures, a weight vector fixed for the decision, deterministic validation, honest validators that do not sign two blocks at the same height, and eventual communication among the honest validators. If malicious validators control total weight $\beta$, they cannot commit a block unilaterally when $\beta<\theta$. Preventing two conflicting threshold certificates further requires honest quorum intersection; with normalised weights, a sufficient condition is $\beta<2\theta-1$, together with protocol locking or an equivalent non-equivocation rule. These adversarial conditions were not experimentally stressed in this thesis.
 
 The reliability component of $\omega_i$ is not a static grant. It is tracked as an exponentially weighted moving average over the recent signing history of each validator, so that a node which is nominally authorised but persistently absent loses influence without requiring an administrative intervention:
 \begin{equation}
 \label{eq:poa2-reliability}
 \rho_i(t) \;=\; \frac{\sum_{k=1}^{K} \gamma^{\,K-k} \, \mathrm{sig}_i(k)}{\sum_{k=1}^{K} \gamma^{\,K-k}} ,
 \end{equation}
-where $\rho_i(t) \in [0,1]$ is the reliability of validator $i$ at time $t$, $\mathrm{sig}_i(k)$ indicates whether validator $i$ signed block $k$, $K$ is the length of the observation window, and $\gamma \in (0,1)$ is the decay factor that weights recent participation above historical participation.
+where $\rho_i(t) \in [0,1]$ is the reliability of validator $i$ at time $t$, $\mathrm{sig}_i(k)$ indicates whether validator $i$ signed block $k$, $K$ is the length of the observation window, and $\gamma \in (0,1)$ is the decay factor that weights recent participation above historical participation. Because this statistic records participation, it distinguishes responsive from absent validators; it does not establish that a responsive signer is honest.
 
 Reliability governs membership as well as influence. Validators whose reliability falls are demoted to the standby set $\mathcal{S}$, and standby nodes with sustained availability are promoted in their place. The exchange is triggered by a gap condition that prevents the active set from drifting into a state where a standby node is measurably more dependable than a serving one:
 \begin{equation}
@@ -399,12 +399,15 @@ Reliability governs membership as well as influence. Validators whose reliabilit
 \end{equation}
 where $\mathcal{S}$ is the standby set, $\mathcal{A}$ is the active set, and $\Delta_\rho$ is the admissible reliability gap. When the condition is violated, the least reliable active validator is replaced by the most reliable standby validator, which gives the validator set a self-healing property without opening membership to unvetted participants.
 
-Because authority is assigned rather than mined, agreement is deterministic and a committed block is final on commitment. There is no probabilistic settlement period during which a competing fork might displace an accepted verdict, and consequently no confirmation depth that industrial applications must wait out before acting on a revocation. The safety margin of the arrangement follows from the Byzantine bound applied to the active set:
+Under the stated quorum, validation, and non-equivocation assumptions, a committed block is final on commitment rather than subject to a probabilistic confirmation depth. Availability during validator loss is governed by the weight that remains reachable. For a crash, omission, or communication-failure set $\mathcal{F}\subseteq\mathcal{A}$, progress requires
 \begin{equation}
 \label{eq:poa2-fault}
-f \;=\; \left\lfloor \frac{N-1}{2} \right\rfloor , \qquad N \;\geq\; 2f + 1 ,
+\sum_{i\in\mathcal{A}\setminus\mathcal{F}}\omega_i \;\geq\; \theta,
+\qquad
+f_{\mathrm{crash}} \;\leq\; \left\lfloor N(1-\theta)\right\rfloor
+\quad\text{for equal weights},
 \end{equation}
-where $N = |\mathcal{A}|$ is the number of active validators and $f$ is the maximum number of simultaneously faulty or unavailable validators the layer tolerates while still admitting blocks. The bound is weaker than the $N \geq 3f+1$ requirement of open Byzantine agreement, and deliberately so. Validator identity is known and misbehaviour is attributable, which converts an anonymous adversary problem into an accountable one and permits the smaller quorum that constrained deployments can realistically staff.
+where $N = |\mathcal{A}|$ and $f_{\mathrm{crash}}$ is the equal-weight special case. Equation~\eqref{eq:poa2-fault} is a liveness bound for non-Byzantine unavailability, not a malicious-validator tolerance bound. A network partition may halt progress when neither side retains threshold weight, and eventual delivery is required for recovery. Known identity makes misconduct attributable and supports administrative removal, but it does not convert Byzantine behaviour into a crash fault or replace the quorum-intersection condition above.
 
 Block production is regulated by the SAM+ coordination service, which adjusts the effort required to produce a block in response to observed network conditions rather than holding it at a fixed value. Industrial traffic is bursty by nature, and a fixed interval either wastes capacity during quiet periods or accumulates a backlog when an incident causes many gateways to report at once. The regulation objective is a bounded inter-block interval across both regimes:
 \begin{equation}
@@ -442,8 +445,8 @@ where $\bar{T}_{w}$ is the mean inter-block interval observed over a sliding win
       & Fewer set changes, greater tolerance of degraded validators \\
     $N$
       & Active validator count
-      & Fault tolerance
-      & Higher fault tolerance, higher signature-verification cost per block \\
+      & Crash/omission liveness and signature cost
+      & More available weight and potentially greater crash tolerance, with higher signature-verification cost per block \\
     $T_{\max}$
       & Upper bound on inter-block interval
       & Block cadence
@@ -928,7 +931,7 @@ Two instantiations are used. The first realises all three strata on a purpose-bu
 An instantiation of the architecture on a given substrate pair is faithful when four conditions hold: behavioural scoring executes on a layer whose write cost permits per-observation commitment; finalisation is decided by a bounded, identified validator set rather than by open participation; the material crossing the trust boundary consists of digests and hashed identifiers only; and withdrawal of a credential is published on the public side without disclosing the evidence that justified it.
 \end{definition}
 
-Faithfulness is what the two instantiations are required to demonstrate, and it is deliberately stated in terms of roles rather than mechanisms. Nothing in the four conditions names a consensus algorithm, a block interval or a ledger. A substrate satisfies them by whatever means it has available, which is precisely the claim under test: that the partition is specified at the level of trust roles and is therefore portable across the mechanisms that discharge them.
+Faithfulness is what the two instantiations are required to demonstrate, and it is deliberately stated in terms of roles rather than mechanisms. Nothing in the four conditions names a consensus algorithm, a block interval or a ledger. A substrate may therefore discharge the same architectural role by different means. Role correspondence does not imply equal fault models or equal resistance to malicious participants; those properties remain those of the selected substrate and must be stated separately.
 
 Table~\ref{tab:substrate-mapping} sets the two instantiations against each other role by role. Reading it by row rather than by column is what makes the point: each row states a responsibility, and the two entries beside it are different means to the same end.
 
@@ -970,6 +973,8 @@ Table~\ref{tab:substrate-mapping} sets the two instantiations against each other
     \bottomrule
   \end{tabularx}
 \end{table}
+
+The ordering row is an architectural mapping, not a security equivalence. Fabric's Raft ordering service is designed to preserve service through a bounded number of crash or unreachable orderers under eventual communication; it is not a Byzantine-fault-tolerant ordering protocol. The PureChain acceptance rule authenticates and weights identified validators and can attribute misbehaviour, but its malicious-signing safety depends on the threshold, honest quorum intersection, validation, and non-equivocation assumptions stated above. Consequently, measurements from one realisation cannot be used as evidence of the other's adversarial tolerance.
 
 The final row is where the two instantiations diverge most sharply, and it is the row that matters most for deployment. Anchoring on a fee-bearing public chain converts the epoch span from a tuning parameter into a budget decision, since every commitment carries a direct cost, whereas anchoring on a zero-fee chain makes the same parameter a question of storage and audit latency alone. Combining the bounded write rate established for the anchoring stratum with a per-commitment fee gives the anchoring cost per unit time on a fee-bearing substrate:
 \begin{equation}
