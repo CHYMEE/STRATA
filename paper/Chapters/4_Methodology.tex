@@ -995,7 +995,32 @@ Figure~\ref{fig:substrate-instantiation} places the two instantiations side by s
 \subsection{Experimental Environment}
 \label{sec:substrate-environment}
 
-Reproduction of either instantiation requires the substrate configuration, the class of device on which the constrained-side operations were executed, and the workload under which the measurements reported in the following chapter were taken. Tables~\ref{tab:env-instantiation-i} and~\ref{tab:env-instantiation-ii} record these in a common row order, so that a reader comparing them can see which quantities are substrate-dependent and which are not.
+Reproduction of either instantiation requires the substrate configuration, the class of device on which the constrained-side operations were executed, the data supplied to the detector, and the workload under which the measurements reported in the following chapter were taken. Table~\ref{tab:data-provenance} records the available data provenance and partition information before Tables~\ref{tab:env-instantiation-i} and~\ref{tab:env-instantiation-ii} describe the two environments.
+
+\begin{table}[!htbp]
+  \centering
+  \scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \renewcommand{\arraystretch}{1.2}
+  \caption{Dataset provenance, preprocessing, evaluation split, and client allocation.}
+  \label{tab:data-provenance}
+  \begin{tabularx}{\textwidth}{@{}
+      >{\raggedright\arraybackslash}p{2.2cm}
+      >{\raggedright\arraybackslash}p{3.0cm}
+      >{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Dataset} & \textbf{Source and composition} & \textbf{Preprocessing} & \textbf{Split and repetitions} & \textbf{Client distribution} \\
+    \midrule
+    CIC-Collections2023 & Public Kaggle compilation of CIC-IDS2017, CIC-DoS2017, CSE-CIC-IDS2018, and CIC-DDoS2019; 9{,}167{,}581 rows, 57 reported input features, seven attack categories plus normal & Categorical inputs one-hot encoded; class label integer encoded; the source study does not archive the fitted encoders, selected-row indices, or scaling parameters & Five-fold cross-validation was reported. The fixed train/test ratio and fold indices used for the headline 97.70\% result were not preserved & Divided among five Flower clients, then locally split for training and testing. The allocation rule, per-client counts, and per-client class histograms were not reported; IID or non-IID status therefore cannot be verified \\
+    Internal lightweight IIoT & Author-generated set from the archived script at \url{https://github.com/CHYMEE/lightweighted-Paper}; 5{,}000 rows and 57 features; seed 42; 2{,}500 normal, 1{,}030 DoS, 740 port-scan, and 730 brute-force samples & Forty Gaussian continuous features, ten bounded integer features, and seven Bernoulli flags generated with class-specific parameters; no further transformation is documented & Five-fold cross-validation and the same federated configuration as CIC were reported; headline split indices were not archived & Five clients were used, but the allocation rule and client-level class counts were not preserved, so distribution heterogeneity cannot be reproduced \\
+    NSL-KDD & Kaggle NSL-KDD source used by Instantiation~II; a 10{,}000-record subset stratified across normal, DoS, probe, R2L, and U2R classes & Forty-one input features; labels mapped to five classes. The source does not report the categorical encoding, scaler fit, selected-row indices, or exact class counts & Stratified 80/20 train/test split, giving 8{,}000 training and 2{,}000 test records, repeated for five independent runs; random seeds and split indices not archived & Centralised training; no federated clients and therefore no client-level distribution \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The missing split indices and client histograms are reproducibility limitations of the retained experimental record. In particular, references in the source publication to realistic non-identically distributed clients are not supported by an archived allocation procedure. This thesis therefore makes no empirical IID/non-IID claim for those five client partitions. Re-running the study reproducibly requires publishing the processed feature matrix, fitted preprocessing objects, random seeds for every split, fold membership, and the sample and class counts assigned to each client.
 
 \begin{table}[!htbp]
   \centering
