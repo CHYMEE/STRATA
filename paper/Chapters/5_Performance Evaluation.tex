@@ -701,17 +701,16 @@ and the mechanisms deployed in response.
 
 Several capabilities in the model are partially constrained by mechanisms already in place. Model-size and dimension checks reject malformed updates but do not detect a correctly shaped poisoned update. Role-based access control confines contract operations to authorised identities but does not make an authorised participant honest. Weighted signature verification prevents a single low-weight validator from committing unilaterally, subject to the malicious-weight and quorum-intersection assumptions stated in Chapter~\ref{Chapter_4}; Byzantine validator injection was not evaluated. Timestamp checks, hashing, and public anchoring provide additional consistency and audit evidence, but they do not convert the permissioned consensus into a Byzantine-fault-tolerant protocol.
 
-One capability is not answered by a deployed mechanism, and the architecture states so rather than leaving it to inference. Gradient inference and model inversion target the model updates in transit, and the present design exchanges those updates without additional cryptographic aggregation or noise injection. That choice was made deliberately, since secure aggregation and differential privacy both impose computation or accuracy costs on nodes whose budgets the preceding subsection showed to be tight, and the architecture prioritised deployability. Within the evaluated threat model the exposure is mitigated rather than eliminated: an adversary must first become an authenticated participant, updates are validated on receipt, and provenance is recorded on the ledger, so inference would have to be attempted from a position that is itself attributable. Under stronger adversarial assumptions the theoretical risk remains, and secure aggregation is designated as the mechanism answering it and identified as a priority extension rather than claimed as present.
+One capability is not answered by a deployed mechanism. Gradient inference and model inversion target exchanged updates even when raw examples remain local. The architecture specifies authenticated transport and separately evaluates a lattice KEM path, but the federated experiment implements no secure aggregation, differential privacy, or noise injection: the aggregator receives individual client updates in usable form. Authentication, structural validation, and ledger provenance may identify who submitted or accessed an update, but they do not prevent information extraction from it. No inference-attack experiment was performed. Secure aggregation and differential privacy therefore remain unimplemented future work whose computation, communication, and accuracy costs must be measured before deployment.
 
 That is the boundary of what this layer demonstrates. The assessment detected no
-critical or high-severity finding in the six classes examined; the mechanisms
-deployed answer five of the six capabilities the model attributes to an
-adversary, and the sixth is named, its exposure bounded by the participation
-requirements of the consortium, and its remedy specified for future work. What
-no amount of contract assurance can supply is protection against the consortium
-itself, since every mechanism examined here is operated by the parties whose
-conduct an auditor may wish to examine, and it is that residual exposure the
-anchoring stratum exists to close.
+critical or high-severity finding in the six contract-vulnerability classes
+examined, under the selected tools and rules. It did not evaluate poisoning,
+gradient inference, model inversion, or Byzantine validator injection, and the
+deployed admission checks must not be interpreted as defences against those
+attacks. Public anchoring provides evidence of committed state; it does not make
+the consortium honest or make private update contents unavailable to an
+authorised aggregator.
 
 \subsection{Optimised Quantum-Resilient Identity and Key Delivery}
 \label{sec:eval-identity}

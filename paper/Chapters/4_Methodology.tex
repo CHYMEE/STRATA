@@ -224,13 +224,13 @@ and a raised flag is the event that Plane~A carries into revocation and that Str
 
 \subsection{Federated Training and Commitment}
 \label{subsec:strata-fedtrain}
-Training keeps data local. Each client $i$ computes an update on its private telemetry and transmits only model weights to the coordinator, which forms the global model by federated averaging,
+Training keeps the raw input records local. Each client $i$ computes an update on its private telemetry and transmits model weights to the coordinator, which forms the global model by federated averaging. Data locality reduces direct disclosure of raw traffic, but it is not equivalent to update privacy: gradients or weights can retain information about local examples.
 \begin{equation}
 \label{eq:strata-fedavg}
 \mathbf{w}^{(t+1)} \;=\; \sum_{i\in\mathcal{V}_t} \frac{n_i}{\sum_{j\in\mathcal{V}_t} n_j}\, \mathbf{w}_i^{(t)},
 \end{equation}
 where $n_i$ is the sample count at client $i$ and $\mathcal{V}_t$ is the set of registered clients whose updates are admitted in round $t$.
-Weighting by local sample count reduces the instability that non-identical client distributions would otherwise introduce. Before a global update is accepted, its provenance is checked at the fast layer: only updates from registered clients, carrying a valid round identifier and timestamp, are admitted, which prevents model-poisoning through malformed or unregistered submissions. Algorithm~\ref{alg:strata-train} states the training and commitment procedure, and Figure~\ref{fig:strata-train-flow} shows the same procedure as an operational flow across its three phases, ending in the trust-scoring and flag step that produces the verdict this stratum commits. Training proceeds in rounds under a metadata-validated admission check, the finalised global model is committed through the fast-layer smart contract, and each device is then scored and either recorded as trusted or raised for revocation according to the threshold test of Equation~\eqref{eq:strata-flag}.
+Weighting by local sample count reduces the instability that non-identical client distributions would otherwise introduce. Before a global update is accepted, its provenance is checked at the fast layer: only updates from registered clients carrying a valid round identifier and timestamp are admitted. These checks reject unauthorised or malformed submissions; model-size and tensor-dimension checks additionally reject structurally incompatible inputs. None detects a correctly shaped, semantically poisoned update from an authorised client, and no poisoning-defence experiment was performed. Algorithm~\ref{alg:strata-train} states the training and commitment procedure, and Figure~\ref{fig:strata-train-flow} shows the same procedure as an operational flow across its three phases, ending in the trust-scoring and flag step that produces the verdict this stratum commits. Training proceeds in rounds under a metadata-validated admission check, the finalised global model is committed through the fast-layer smart contract, and each device is then scored and either recorded as trusted or raised for revocation according to the threshold test of Equation~\eqref{eq:strata-flag}.
 
 \begin{algorithm}[t]
 \caption{Federated trust-model training and behavioural commitment}
@@ -691,7 +691,7 @@ Plane~A binds a physical device to an identifier and governs the withdrawal of t
     \midrule
     Behavioural trust
       & Supplies the identifier under which observations are attributed and scores accumulated
-      & Protects model updates in transit between gateway and aggregator \\
+      & Encrypts model updates in transit against outside observers; does not hide them from the aggregator or prevent inference \\
     Consensus and coordination
       & Supplies the credential a validator checks before admitting a record for ordering
       & Protects the session keys under which validators exchange candidate blocks \\
@@ -909,11 +909,11 @@ Table~\ref{tab:pq-placement} records where each primitive sits in the architectu
     Device-to-gateway session
       & Lattice encapsulation
       & Retroactive: captured traffic decrypted later
-      & Migrated \\
+      & Functional KEM path evaluated separately \\
     Gateway-to-aggregator update transfer
       & Lattice encapsulation
       & Retroactive: model updates disclose local behaviour
-      & Migrated \\
+      & Design placement; secure aggregation and differential privacy not implemented \\
     Identifier derivation
       & Hash
       & Preimage resistance degrades by a square-root factor only
@@ -925,23 +925,23 @@ Table~\ref{tab:pq-placement} records where each primitive sits in the architectu
     Validator block signatures
       & Digital signature
       & Prospective: forgery feasible only once a capable adversary exists
-      & Migration item \\
+      & Future migration; not implemented \\
     Device credential signatures
       & Digital signature
       & Prospective: forged credentials admit unauthorised devices
-      & Migration item \\
+      & Future migration; not implemented \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Two rows of that table are marked as outstanding, and the reason is worth stating rather than leaving to inference. Signature migration multiplies key and signature sizes at every point where a block is signed and every point where a credential is presented, and unlike the session case those artefacts are stored rather than transmitted once. Sizing that cost against the storage budget of a field gateway is an engineering exercise the present design has not completed, and the prospective nature of the exposure makes deferral defensible in a way that deferring key establishment would not be. The hash positions carry no migration item because the known quantum advantage against preimage resistance is quadratic rather than exponential, which is absorbed by the digest lengths already in use.
+Two rows of that table are marked as outstanding, and the reason is worth stating rather than leaving to inference. Post-quantum signature migration was not implemented or evaluated. It would multiply key and signature sizes at every point where a block is signed and every point where a credential is presented, and unlike the session case those artefacts are stored rather than transmitted once. Sizing that cost against the storage budget of a field gateway and selecting a signature family remain future work. The hash positions carry no migration item because the known quantum advantage against preimage resistance is quadratic rather than exponential, which is absorbed by the digest lengths already in use.
 
 \section{Cross-Substrate Instantiation and Setup}
 \label{sec:strata-substrates}
 
-An architecture demonstrated on one ledger and nowhere else invites a reasonable objection: that what has been shown is a property of that ledger rather than of the design built upon it. The objection is not academic. Permissioned and public substrates differ in their execution model, their finality semantics, their transaction economics and their identity assumptions, and a partition that survives only under one particular combination of those properties is an implementation detail dressed as a principle. Establishing that trust-partitioning is a property of the design requires realising the same partition twice, on substrates chosen for their difference rather than their similarity, and showing that the roles assigned to each stratum are discharged in both.
+An architecture demonstrated on one ledger and nowhere else invites a reasonable objection: that what has been shown may be a property of that ledger rather than of the design built upon it. Permissioned and public substrates differ in execution, finality, transaction economics, and identity assumptions. Realising the same role assignment twice therefore provides evidence of transfer beyond one substrate pair, while remaining insufficient to prove substrate independence in general.
 
-Two instantiations are used. The first realises all three strata on a purpose-built lightweight ledger with a native two-layer execution model, an authority-weighted consensus and a public anchor of its own. The second realises the identical partition on an enterprise pairing in which a permissioned chain provides execution and finalisation and a general-purpose public chain provides anchoring. The substrates were not chosen for convenience: one is a research ledger designed for constrained devices, the other a production stack with an installed base in industrial consortia, and their consensus mechanisms, block cadences and cost models have almost nothing in common. That distance is what gives the comparison its force.
+Two instantiations are used. The first assigns the strata to a purpose-built lightweight ledger with a native two-layer execution model, authority-weighted consensus, and a companion anchor. The second assigns the same roles to an enterprise pairing in which a permissioned chain provides execution and finalisation and an Ethereum-compatible test harness provides anchoring. Their differing mechanisms make this a useful two-case comparison, but the implementation gaps and adversary assumptions stated in this chapter continue to apply.
 
 \begin{definition}
 \label{def:faithful-instantiation}
