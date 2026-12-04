@@ -1,23 +1,20 @@
 % Administrative thesis-format submission package.
 % Compile this file when the university requests only the cover materials,
-% abstracts, and spine sheet. Compile main.tex for the complete dissertation.
+% required abstract, and spine sheet. Compile main.tex for the complete dissertation.
 \documentclass[11pt,onecolumn,oneside,final]{report}
 
 \usepackage[utf8]{inputenc}
 \usepackage[
-  a4paper,
-  width=190mm,
-  height=260mm,
+  paperwidth=190mm,
+  paperheight=260mm,
   left=25mm,
   right=25mm,
   top=25mm,
-  bottom=25mm,
-  bindingoffset=10mm
+  bottom=25mm
 ]{geometry}
 \usepackage{setspace}
 \usepackage{kotex}
 \usepackage{graphicx}
-\usepackage{xcolor}
 \setstretch{1.4}
 
 \begin{document}
@@ -34,8 +31,7 @@
 % 4. Thesis approval page
 \input{Preamble/03_Committee_Approval.tex}
 
-% 5. Abstracts required for an English-language thesis
-\input{Preamble/04_Abstract_Eng.tex}
+% 5. Korean abstract required for an English-language thesis
 \input{Preamble/05_Abstract_Kor.tex}
 
 % 6. University spine layout sheet
