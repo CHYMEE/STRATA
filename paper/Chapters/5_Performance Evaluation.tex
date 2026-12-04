@@ -703,14 +703,14 @@ Two columns carry the argument, and they carry different halves of it. The entro
 
 Entropy quality was assessed across a thousand derived seeds of 128 bits each, with min-entropy concentrating around 0.95 and Shannon entropy falling between 0.99 and 1.0, indicating near-uniform bit distributions. The qualification stated when the plane was specified applies directly to those figures and is repeated here rather than left to the reader's memory: the sampler is software, so the measurements characterise the uniformity and reproducibility of a simulated source rather than the unpredictability a hardware generator would supply. What they do establish is that the derivation consumes and conditions its input correctly, which is the part of the construction a hardware substitution would leave unchanged, since the sample enters the digest as an opaque bit string.
 
-Delivery of key material is where post-quantum migration is paid for on a constrained link, and Table~\ref{tab:pq-compression} reports what the delivery scheme recovers. All reductions are stated against the 768-byte Kyber512 ciphertext, which is the quantity actually transmitted.
+Delivery of key material is where post-quantum migration is paid for on a constrained link, and Table~\ref{tab:pq-compression} reports the payload sizes observed in the delivery simulation. The 768-byte reference size is the size of a Kyber512 ciphertext. As specified in Chapter~\ref{Chapter_4}, however, the compression cases used a retained Kyber-sized buffer followed by controlled byte mutations; they were not a sequence of independent encapsulations generated with fresh randomness. The table therefore reports gains only for that evaluated reuse condition.
 
 \begin{table}[!htbp]
   \centering
   \footnotesize
   \setlength{\tabcolsep}{5pt}
   \renewcommand{\arraystretch}{1.3}
-  \caption{Ciphertext size under generic and reuse-aware compression, against the 768-byte Kyber512 ciphertext.}
+  \caption{Delivered size in the retained-buffer, controlled-mutation simulation, against a 768-byte Kyber512-sized input.}
   \label{tab:pq-compression}
   \begin{tabularx}{\textwidth}{@{}
       >{\raggedright\arraybackslash}p{5.0cm}
@@ -720,22 +720,24 @@ Delivery of key material is where post-quantum migration is paid for on a constr
     \toprule
     \textbf{Scheme} & \textbf{Raw size (bytes)} & \textbf{Delivered size (bytes)} & \textbf{Reduction} \\
     \midrule
-    Baseline encapsulation & 768 & 768 & 0\% \\
-    Generic compression & 768 & 510 & 33.6\% \\
-    Reuse-aware delivery & 768 & 410 & 46.6\% \\
+    Uncompressed reference buffer & 768 & 768 & 0\% \\
+    Generic compression in the simulated cases & 768 & 510 & 33.6\% \\
+    Reuse-aware delivery in the simulated case & 768 & 410 & 46.6\% \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Generic compression recovers a third of the payload at 33.6\% and the reuse-aware scheme recovers close to half at 46.6\%, and the difference between the two is where the contribution lies rather than in the magnitude of either. Generic compression treats each ciphertext as an isolated object and must therefore compress the whole of it on every exchange. The reuse-aware scheme exploits a property of the traffic instead: successive ciphertexts to the same peer share most of their content, so the payload is fragmented, unchanged fragments are not retransmitted, and only the delta is compressed. The delivered sizes are those of the published realisation of this module~\cite{amadi2025quantum}; the reductions differ from the 36.3\% and 48.75\% reported there only because that work expressed them against the 800-byte Kyber512 public key, whereas the quantity actually transmitted, and the reference used here, is the 768-byte ciphertext.
+Within the controlled simulation, generic compression reduced the payload by 33.6\% and reuse-aware delivery reduced it by 46.6\%. Generic compression treated each test buffer as an isolated object. Reuse-aware delivery instead assumed that the receiver retained the preceding 768-byte buffer: the sender transmitted a compressed XOR delta plus the fragment-change information, and the receiver decompressed the delta, XORed it with the retained buffer, and reassembled the complete input. The reconstructed 768-byte value was checked for byte-for-byte equality before decapsulation, and the functional run reported agreement between the sender's and receiver's shared secrets. These checks establish reversibility for the tested inputs, not a source of redundancy in the Kyber construction.
 
-Figure~\ref{fig:pq-delivery} shows where the difference between the two schemes comes from. Panel (a) gives the size achieved by compressing the Kyber512 ciphertext across four transmission cases, at 520, 540, 510 and 495 bytes, so generic compression alone delivers between 64\% and 71\% of the original in every case, close to the 510-byte figure of Table~\ref{tab:pq-compression}. Panel (b) gives the property the reuse-aware scheme exploits. Of the sixty-four fragments into which the ciphertext is partitioned, 51 were unchanged between transmissions and 13 changed, so most of the payload was already held by the receiver. Suppressing the retransmission of those fragments, and compressing only what changed, is what takes the delivered size from the 495 to 540 bytes of compression alone down to 410 bytes. The effectiveness of the scheme is therefore bounded by how stable the ciphertext is between sessions rather than by how compressible it is in isolation, and it retains its efficiency under mutation as the number of modified bytes rises from sixty to a hundred and twenty.
+The delivered sizes reproduce the simulation reported in the source publication~\cite{amadi2025quantum}. That publication labelled the 800-byte Kyber512 public-key size as the raw baseline when calculating reductions of 36.3\% and 48.75\%; this thesis instead uses the 768-byte ciphertext size, giving 33.6\% and 46.6\%. Neither calculation should be interpreted as compression of independent, freshly randomised Kyber512 ciphertexts. Such ciphertexts are expected to have little reusable structure, and reuse across independent encapsulations was not evaluated.
+
+Figure~\ref{fig:pq-delivery} shows the controlled conditions producing the difference. Panel (a) gives simulated delivered sizes of 520, 540, 510 and 495 bytes under generic compression. Panel (b) shows the deliberately correlated reuse case: of the 64 fragments, 51 were retained unchanged and 13 were marked as changed. Suppressing unchanged fragments and compressing the delta produced the 410-byte delivered size. Additional cases modified between 60 and 120 bytes of the retained buffer. The result is consequently conditional on sender and receiver possessing an identical prior buffer and on the next input differing in only a limited number of positions. It does not apply to independent encapsulations, for which fresh randomness removes the assumed fragment stability.
 
 
 \begin{figure}[!htbp]
   \centering
 \includegraphics[width=\textwidth]{figures/Picture34.png}
-  \caption{Delivered ciphertext size across simulation cases (a) and fragment stability between successive transmissions (b).}
+  \caption{Delivered size across controlled simulation cases (a) and imposed fragment stability between a retained reference buffer and its mutated successor (b).}
   \label{fig:pq-delivery}
 \end{figure}
 
@@ -749,7 +751,7 @@ The effect on the exchange itself is reported in Figure~\ref{fig:pq-latency}, an
   \label{fig:pq-latency}
 \end{figure}
 
-Generic compression buys latency by spending processor time, reducing the exchange from 18.2 to 15.4~ms while raising utilisation from 24.1\% to 26.3\%, above the uncompressed baseline marked on the second panel. On a device whose primary duty is measurement and actuation that is the wrong trade, and it is the trade a deployment would unknowingly accept by applying a general-purpose compressor to post-quantum traffic. The reuse-aware scheme lowers both, reducing exchange latency by 30.7\% against the uncompressed baseline and by 18.2\% against generic compression while using less processor than either, at 20.9\%. The explanation is structural rather than incidental: fragments that are not retransmitted are also not compressed, decompressed, or reassembled, so avoiding work costs less than compressing it.
+Under the same retained-buffer simulation, generic compression reduced the measured exchange interval from 18.2 to 15.4~ms while raising processor utilisation from 24.1\% to 26.3\%. Reuse-aware delivery measured 12.6~ms and 20.9\% utilisation, reductions of 30.7\% against the uncompressed case and 18.2\% against generic compression. These latency and processor results inherit the simulation's reuse assumption: fewer bytes were processed because unchanged fragments were deliberately available at the receiver. They are not measurements of repeated independent Kyber exchanges.
 
 The cost of the individual primitives completes the picture, and Figure~\ref{fig:pq-operations} reports them separated by how often the architecture invokes each.
 \begin{figure}[!htbp]
@@ -762,8 +764,9 @@ Enrolment operations are paid once and are irrelevant to steady-state cost, so t
 
 Selection of the primitive family followed from the same constraint rather than from a security ranking. Code-based constructions offer strong security with public keys too large for embedded nodes. Multivariate schemes have been weakened by structural attacks. Hash-based signatures are robust but impose signature sizes a low-rate link cannot absorb. The leading isogeny-based candidate, SIKE, has been broken by a classical key-recovery attack. Lattice constructions were adopted because they combine compact key material with speed adequate for constrained deployment, which is a suitability argument and is presented as one.
 
-Two constraints bound the scope of these measurements. The compression and latency figures were obtained on a workstation-class bench, with microbenchmarks on a single-board computer, and therefore characterise the primitives rather than the microcontroller-class parts at the lower end of the device spectrum, on which the same operations would be slower in proportion to clock. Separately, the ledger bridge binding revocation to the anchoring stratum was specified but not implemented in the identity work, so the evidence reported here covers derivation, delivery, and decoding alone. The anchoring path on which those credentials depend is evidenced separately on the two ledger instantiations, and it is the binding of the two that the architecture contributes rather than either in isolation.
-Post-quantum identity is therefore affordable on the hardware the architecture targets. Close to half of the ciphertext is suppressed under reuse-aware delivery, 410 of 768 bytes being sent, because the receiver already holds most of it; the exchange completes in 12.6~ms at lower processor cost than either alternative, and derivation supplies an identifier that is unenumerable when published and bound to behaviour when evaluated.
+Three constraints bound the scope of these measurements. First, the compression cases were controlled correlated-input simulations rather than independent encapsulations, so they demonstrate the mechanics and possible benefit of retained-buffer delivery but not a general compression property of Kyber512. Second, the compression and latency figures were obtained on a workstation-class bench, with microbenchmarks on a single-board computer, and therefore do not characterise microcontroller-class parts at the lower end of the device spectrum. Third, the ledger bridge binding revocation to the anchoring stratum was specified but not implemented in the identity work, so the evidence covers derivation, simulated delivery, and reuse-aware decoding alone. The anchoring path on which those credentials depend is evidenced separately on the two ledger instantiations.
+
+The experiment therefore establishes exact recovery and secret agreement for the tested reconstruction path, and a conditional 410-of-768-byte delivered payload when the receiver holds a highly similar prior buffer. It does not establish a 46.6\% saving for fresh Kyber512 encapsulations. Establishing deployable savings would require repeated independent encapsulations with recorded random seeds, byte-level reconstruction checks, shared-secret comparisons, and an accounting that includes fragment indices, integrity protection, and cache synchronisation.
 
 
 \subsection{Responsive Trust Updating and Credential Isolation}
@@ -1112,9 +1115,9 @@ Table~\ref{tab:rq-answers} draws the results of this chapter together against th
     RQ2 & 41{,}762 parameters at 0.17~MB (peak below 0.6~MB), 3.1~ms inference, 6 to 9\% processor occupancy; accuracy 96.84 to 97.70\% across three datasets; federation costs at most 0.003 in F1
         & Sections~\ref{sec:eval-evidence} to~\ref{sec:eval-resource}
         & Yes, on edge-class hardware; energy figure estimated rather than instrumented \\
-    RQ3 & Kyber512 ciphertext reduced from 768 to 410~bytes (46.6\%); key exchange 30.7\% faster at lower processor load; identifiers of 128 bits and above
+    RQ3 & Exact reconstruction and shared-secret agreement in the tested delivery path; a 768-byte Kyber-sized buffer reduced to 410~bytes (46.6\%) only under retained-buffer, controlled-mutation reuse; identifiers of 128 bits and above
         & Section~\ref{sec:eval-identity}
-        & Yes, on a workstation bench with single-board microbenchmarks; ledger bridge specified but not implemented \\
+        & Partly: functional Kyber512 agreement and the delivery mechanism were exercised, but reuse across fresh independent encapsulations and the ledger bridge were not implemented \\
     RQ4 & The same partition realised on PureChain NSL and on Fabric with Ethereum, sharing no consensus, execution, or cost model; boundary content limited to digests in both
         & Section~\ref{sec:eval-substrate}
         & Yes, on two substrate pairs; a general characterisation remains open \\

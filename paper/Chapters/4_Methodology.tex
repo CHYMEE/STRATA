@@ -133,7 +133,7 @@ Theorem~\ref{thm:verifiability} is the formal counterpart of the placement argum
       & Entropy-seeded identity and additive trust updating across strata
       & Accountability & RQ5 \\
     Plane~B \newline Post-Quantum Substrate
-      & Compressed Kyber512 and lattice-based encryption for credentials and anchors
+      & Kyber512 encapsulation and a conditional retained-buffer delivery simulation for credentials
       & Quantum durability & RQ3 \\
     \addlinespace
     Dual-substrate realisation
@@ -865,7 +865,9 @@ A commitment anchored today is intended to remain checkable for the service life
 
 Key establishment therefore adopts a lattice-based encapsulation mechanism in place of classical key agreement. The sender encapsulates against the recipient public key, obtaining a ciphertext to transmit and a shared secret to retain; the recipient recovers the same secret by decapsulating that ciphertext with the secret key held in its secure element. The shared secret never traverses the network in any form, and the ciphertext discloses nothing about it to an observer lacking the secret key.
 
-The obstacle to deploying this on constrained hardware is size rather than speed. Lattice ciphertexts and public keys are substantially larger than their elliptic-curve counterparts, and on low-rate industrial radio links the transmission cost of that expansion dominates the computational cost of the primitive itself. A reversible compression is therefore applied to the ciphertext before transmission and inverted on receipt. The map is lossless with respect to the decapsulation input, so the shared secret recovered after inversion is identical to the one that would have been recovered from the uncompressed ciphertext, and the security argument for the underlying mechanism is unaffected. The reduction achieved and its effect on end-to-end handshake latency on constrained hardware are reported in Chapter~\ref{Chapter_5}.
+The obstacle to deploying this on constrained hardware is size rather than speed. Lattice ciphertexts and public keys are substantially larger than their elliptic-curve counterparts, and on low-rate industrial radio links the transmission cost of that expansion dominates the computational cost of the primitive itself. The implementation evaluated two related but distinct procedures. First, a functional KEM check used the PQClean Kyber512 implementation and its random-byte provider to generate a key pair and fresh encapsulation randomness; the resulting 768-byte ciphertext was decapsulated and the two 32-byte shared secrets were compared. Second, a delivery simulation retained a 768-byte reference buffer at both endpoints, partitioned it into 64 fixed-size fragments, introduced controlled changes into a subsequent buffer, XORed the subsequent buffer with the retained reference, and compressed the delta with zlib. The receiver decompressed the delta and XORed it with the same retained reference to reconstruct the complete 768-byte input before decapsulation. The functional run reported exact reconstruction and equality of the encapsulated and decapsulated shared secrets.
+
+The delivery simulation did not generate every subsequent input by an independent Kyber512 encapsulation with fresh randomness. Its reuse condition was instead created by controlled mutation of a retained Kyber-sized buffer, including cases with 60--120 modified bytes and the illustrated case in which 13 of 64 fragments changed. This distinction is cryptographically important: independently generated Kyber ciphertexts are intended to be pseudorandom, so stable fragment reuse across such encapsulations must not be assumed. The reversible map and the payload savings reported in Chapter~\ref{Chapter_5} therefore characterise only the evaluated retained-buffer, limited-change condition; they do not establish lossless compression gains for independent Kyber encapsulations.
 
 Table~\ref{tab:pq-placement} records where each primitive sits in the architecture and which exposure it answers, together with the migration status of each position.
 
@@ -1100,7 +1102,7 @@ The PureChain deployment is operated as a shared network rather than provisioned
     Implementation language & C, compiled with GCC \\
     Entropy seed length & 512 bits \\
     Ledger frameworks & Hyperledger Fabric for identity lifecycle; Ethereum on a Ganache testnet for revocation audit \\
-    Scope of realisation & Identity derivation, compressed ciphertext delivery and reuse-aware decoding implemented; the ledger bridge specified but not implemented \\
+    Scope of realisation & Identity derivation and a functional Kyber512 encapsulation/decapsulation check implemented; retained-buffer, controlled-mutation delivery and reuse-aware decoding simulated; the ledger bridge specified but not implemented \\
     \bottomrule
   \end{tabularx}
 \end{table}
