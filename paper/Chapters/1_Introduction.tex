@@ -212,7 +212,7 @@ across more than one ledger substrate. Toward this goal, this research makes the
 following contributions:
 
 \begin{enumerate}
-  \item It introduces STRATA, a unified trust-partitioning architecture for
+  \item It introduces STRATA, a unifying trust-partitioning design for
         constrained, mission-critical IIoT, in which high-frequency behavioural
         validation on a fast permissioned layer is separated from low-frequency
         identity anchoring and audit committed to a public layer, and it
@@ -235,12 +235,13 @@ following contributions:
         evaluated separately, distinguishing their evidence from components
         reserved as design~\cite{amadi2025quantum}.
 
-  \item It demonstrates that the trust-partitioning principle is
-        substrate-independent by realising it on two distinct ledger
-        substrates~\cite{amadi2026lightweight, amadi2026symmetric}, and it provides a consolidated evaluation, spanning
-        detection performance, resource overhead, blockchain cost, and
-        quantum-resilience, that assesses the architecture against the resource
-        constraints of industrial edge devices.
+  \item It examines transfer of the trust-partitioning roles across two distinct
+        ledger substrate pairs~\cite{amadi2026lightweight, amadi2026symmetric}
+        and consolidates component-level evidence spanning detection
+        performance, resource overhead, blockchain cost, and quantum
+        resilience. The identity-to-ledger bridge is specified but not
+        implemented, so this synthesis is not presented as a full-stack
+        integrated experiment.
 \end{enumerate}
 
 The systematic review in Chapter~3 found no prior work that establishes trust
@@ -301,7 +302,7 @@ ledgers, post-quantum cryptography, and lightweight learning for anomaly
 detection. Chapter~3 reviews related work and, through a systematic analysis,
 identifies the defence gap that the thesis addresses. Chapter~4 presents the
 STRATA architecture and its constituent modules as instances of a single
-trust-partitioning design. Chapter~5 reports the consolidated evaluation across
+trust-partitioning design. Chapter~5 consolidates the separately obtained evidence across
 detection performance, resource overhead, blockchain cost, and quantum
 resilience. The thesis is concluded in Chapter~6 with a summary of
 contributions, the disclosed limitations, and directions for future work.

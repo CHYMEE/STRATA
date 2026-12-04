@@ -744,7 +744,7 @@ Table~\ref{tab:entropy-sources} lists the sources available on constrained indus
   Identifier derivation in the present realisation is seeded from the software source in the final row. The four physical and environmental sources are specified as deployment options and are not exercised here.
 \end{table}
 
-The construction consumes the entropy sample as an opaque bit string, so substituting a hardware source at deployment changes the quality of that sample and nothing else: the derivation, the storage cost of the resulting identifier, and every subsequent lifecycle operation are unaffected. What the present realisation establishes is that those operations behave as specified end to end; what it leaves to a fielded deployment is the entropy quality the chosen source actually delivers.
+The construction consumes the entropy sample as an opaque bit string, so substituting a hardware source changes the quality of that sample without changing the identifier-derivation function or identifier length. The present prototype establishes software-seeded derivation and local lifecycle operations only. It does not establish behaviour of a physical entropy source or an end-to-end identity-to-ledger lifecycle, because that bridge was not implemented.
 
 Withdrawal is driven by accumulated behavioural evidence rather than by a single
 detection. STRATA uses an additive trust-update rule. Let $a_i(t)$ indicate
@@ -1111,7 +1111,36 @@ The PureChain deployment is operated as a shared network rather than provisioned
     \bottomrule
   \end{tabularx}
 \end{table}
-The two environments differ in three respects that bear directly on how the following chapter should be read. Training is federated across five clients in the first instantiation and centralised in the second, so behavioural results are not directly comparable between them and are reported separately. The datasets likewise differ, the first instantiation evaluating on a public benchmark together with an internally generated IIoT set of 57 features and the second on NSL-KDD with 41 features across five classes. Anchoring economics differ by construction, the first instantiation writing to a zero-fee anchor and the second applying a fee model together with the source study's 14~s public-side timing interval and three-block confirmation rule.
+
+Table~\ref{tab:implementation-scope} separates what was implemented and connected, what was evaluated in a separate testbed or simulation, and what remains an architectural specification. This distinction governs all integrated-system language used in the evaluation.
+
+\begin{table}[!htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.25}
+  \caption{Implementation and integration scope of the STRATA components.}
+  \label{tab:implementation-scope}
+  \begin{tabularx}{\textwidth}{@{}
+      >{\raggedright\arraybackslash}p{3.0cm}
+      >{\raggedright\arraybackslash}p{2.6cm}
+      >{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Function} & \textbf{Status} & \textbf{Evaluation} & \textbf{Integration boundary} \\
+    \midrule
+    Federated CNN--LSTM detection & Implemented & Five-client training and inference on the behavioural testbed & Connected to the permissioned commitment path in Instantiation~I \\
+    Permissioned commitment and anchoring & Implemented per ledger study & PureChain pair and Fabric/Geth pair evaluated under their respective setups & Each ledger pair evaluated independently; results are not pooled as one run \\
+    Trust-score decay and withdrawal triggers & Implemented in simulation & Isolation behaviour and permissioned-ledger confirmation measured & Uses detector outputs in the evaluation model; not connected to the identity prototype \\
+    Entropy-seeded identifier derivation & Implemented with software entropy & Identifier and entropy statistics measured on the identity bench & Physical entropy sources are deployment designs, not exercised inputs \\
+    Kyber512 encapsulation/decapsulation & Implemented separately & Functional shared-secret agreement on the identity bench & Not executed inside either ledger testbed \\
+    Retained-buffer delivery & Simulated & Controlled-mutation reconstruction and timing cases & Not independent Kyber encapsulations and not a ledger-integrated exchange \\
+    Identity-to-ledger revocation bridge & Design only & Message flow and contract roles specified; no integrated performance result & Required for a full-stack identity-to-public-revocation run; not implemented \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+The two ledger environments differ in three respects that bear directly on how the following chapter should be read. Training is federated across five clients in the first instantiation and centralised in the second, so behavioural results are not directly comparable between them and are reported separately. The datasets likewise differ, the first instantiation evaluating on a public benchmark together with an internally generated IIoT set of 57 features and the second on NSL-KDD with 41 features across five classes. Anchoring economics differ by construction, the first instantiation writing to a zero-fee anchor and the second applying a fee model together with the source study's 14~s public-side timing interval and three-block confirmation rule.
 
 What does carry across is the partition itself. Behavioural scoring is committed per observation window on a fast permissioned layer in both, finalisation is decided by a bounded identified validator set in both, and the material crossing to the public side is a digest in both. The measurements that follow are therefore reported per instantiation, and the cross-substrate claim rests on the structural correspondence.
 

@@ -985,24 +985,24 @@ The results in Table~\ref{tab:sota-blockchain} highlight the blockchain-level ch
     \cite{hbf}         & Permissioned & n/r & n/r & n/r \\
     \cite{BlockHunter} & Public & n/r & n/r & n/r \\
     \midrule
-    Proposed (STRATA) & Hybrid & 65{,}618 & Six classes assessed & Yes \\
+    Proposed (component evidence) & Hybrid design & 65{,}618 & Six classes assessed & Yes, behavioural module \\
     \bottomrule
   \end{tabularx}
   \vspace{2pt}
   \parbox{\linewidth}{\footnotesize n/r: not reported by the cited work.}
 \end{table}
 The proposed architecture consumes 65{,}618 gas for model commitment, which is only slightly higher than the 63{,}007 reported by the single approach that quantifies transaction cost. Nevertheless, that approach is the only one of eight to report any blockchain-level cost at all, none of the eight reports a contract security assessment, and none reports support for constrained nodes. All eight employ a distributed ledger and seven leave its cost unquantified, so the practical viability of those deployments remains undetermined regardless of the detection accuracy reported.
-The proposed architecture reports 65{,}618 gas for commitment, assessment across
+The implemented behavioural-ledger subsystem reports 65{,}618 gas for commitment, assessment across
 six contract-vulnerability classes with no critical or high-severity finding
 detected, and a device profile of 41{,}762 parameters at 0.17~MB with an
-inference latency of 3.1~ms. It is accordingly the only entry in the comparison
-characterised across the artificial-intelligence layer, the blockchain layer,
-and the device budget simultaneously.
+inference latency of 3.1~ms. These values characterise that connected subsystem;
+they do not include the separately evaluated identity module or its unimplemented
+ledger bridge.
 
 \subsection{Discussion of Comparative Performance}
 \label{sec:sota-discussion}
 Based on the presented comparative analysis, the proposed architecture achieves a detection accuracy of 97.70\% with recall at the same value, a commitment cost of 65{,}618 gas at a finalisation latency of 0.11~s, assessment across six contract-vulnerability classes with no critical or high-severity finding detected, and a device footprint of 0.17~MB at 3.1~ms per inference. Approaches attaining higher raw accuracy do so with models between fifteen and roughly one hundred times larger. All but one of them exceed the memory available on microcontroller-class industrial nodes, which confines behavioural evaluation to a gateway or a server, and the one that fits at rest, at 0.9~MB, leaves little headroom once activation buffers are allocated.
-Jointly optimising the detector and the ledger deployment, and characterising both against the resource constraints of industrial edge hardware, is what distinguishes the proposed architecture from approaches optimising either in isolation. The comparison therefore establishes the proposed architecture as a deployable option for industrial environments in which detection quality, ledger cost, contract assurance, and device budget must be satisfied together rather than individually.
+Jointly characterising the implemented detector and permissioned-ledger deployment against the resource constraints of industrial edge hardware distinguishes that subsystem from approaches reporting either layer in isolation. The comparison supports deployability of the behavioural-ledger path under the tested conditions; it does not establish deployment of the complete STRATA architecture.
 
 
 \subsection{Comparison with Related Hybrid-Ledger Approaches}
@@ -1013,7 +1013,7 @@ The results in Table~\ref{tab:sota-related} highlight the capability coverage of
   \footnotesize
   \setlength{\tabcolsep}{4pt}
   \renewcommand{\arraystretch}{1.3}
-  \caption{Capability coverage of the proposed architecture against representative ledger-based data-sharing frameworks.}
+  \caption{Specified capability coverage and evidence status of STRATA against representative ledger-based data-sharing frameworks.}
   \label{tab:sota-related}
   \begin{tabularx}{\textwidth}{@{}
       >{\raggedright\arraybackslash}p{2.4cm}
@@ -1035,17 +1035,18 @@ The results in Table~\ref{tab:sota-related} highlight the capability coverage of
     \cite{aslam}      & Single with PQC & $\times$ & $\times$ & \checkmark & \checkmark & Partial, consensus and cryptography \\
     \cite{venkatesh}  & Single with QC & $\times$ & $\times$ & \checkmark & $\times$ & Partial, lightweight claims \\
     \midrule
-    Proposed (STRATA) & Hybrid & \checkmark & \checkmark & \checkmark & \checkmark & Full, learning, cryptography, ledger and robustness \\
+    Proposed (STRATA) & Hybrid design & D/I & I & I/S & I & Component-level; bridge not implemented \\
     \bottomrule
   \end{tabularx}
   \vspace{2pt}
   \parbox{\linewidth}{\footnotesize\raggedright
-  DLM-device lifecycle management; ITD-intelligent threat detection; PQC-post-quantum and quantum-resilient cryptography.}
+  DLM-device lifecycle management; ITD-intelligent threat detection; PQC-post-quantum and quantum-resilient cryptography; I-implemented, S-simulated, D-design. For STRATA, the symbols report evidence status rather than an integrated full-stack run.}
 \end{table}
-It indicates that the architecture is the only entry supporting all four capabilities. Five of the eight frameworks provide device lifecycle management, one provides intelligent threat detection, three provide quantum-resilient cryptography, and five provide public auditability, with no framework supporting more than three of the four.
+At the design level, STRATA specifies all four capabilities. The evidence status differs by capability: intelligent threat detection and ledger audit were implemented, the PQC path combines a functional KEM check with a delivery simulation, and lifecycle withdrawal was implemented on the permissioned side while the identity-to-ledger bridge remained a design. Five of the eight comparison frameworks provide device lifecycle management, one provides intelligent threat detection, three provide quantum-resilient cryptography, and five provide public auditability.
  
-The coverage divides along a consistent line. The five frameworks providing lifecycle management and auditability rely on classical cryptography and address no quantum threat, while the three providing quantum-resilient cryptography operate on single-chain designs and provide neither lifecycle governance nor ledger-triggered revocation. Threat detection appears in one framework alone and is not coupled to revocation in that case. The proposed architecture combines lifecycle governance, hybrid-chain auditability, and learning-driven revocation within a single operational workflow, which is consistent with the latency, throughput, and revocation results reported earlier in this chapter.
-Performance reporting separates the entries further. Seven of the eight frameworks report performance partially, confined to a chain, a protocol, or a domain, and one reports it in limited form. The proposed architecture reports detection quality, cryptographic overhead, ledger cost, and robustness across deployment conditions under a single experimental setting, which permits the four to be assessed jointly rather than in isolation.
+The coverage divides along a consistent line. The five frameworks providing lifecycle management and auditability rely on classical cryptography and address no quantum threat, while the three providing quantum-resilient cryptography operate on single-chain designs and provide neither lifecycle governance nor ledger-triggered revocation. Threat detection appears in one framework alone and is not coupled to revocation in that case. STRATA relates these functions through one architectural workflow, but the complete workflow was not executed as one implementation because the identity-to-ledger bridge was not built.
+
+Performance reporting separates the entries further. Seven of the eight frameworks report performance partially, confined to a chain, a protocol, or a domain, and one reports it in limited form. STRATA consolidates detection quality, cryptographic overhead, ledger cost, and robustness measured in the component setups listed in Table~\ref{tab:implementation-scope}. The values can therefore be compared against a common architectural specification, but they must not be added together or described as results from a single experimental setting.
 
 \subsection{Robustness Across Deployment Conditions}
 \label{sec:sota-robustness}
@@ -1087,7 +1088,7 @@ With the proposed STRATA architecture in place, there is an enhancement in the s
 
 This combined approach ensures that an industrial deployment is capable of detecting anomalous device behaviour, attributing it to an identified credential, and withdrawing that credential verifiably, while continuing to monitor throughout. Detection persists during consensus outage because behavioural scoring is placed below the consensus layer, so a validator failure costs freshness of the global model rather than coverage of the plant. Anchoring imposes no disclosure surface, since digests and hashed identifiers alone cross the trust boundary on both realisations. Contract assurance across six vulnerability classes returned no critical or high-severity finding, and the architecture is the only entry in the comparative evaluation reporting ledger cost, contract assessment, and support for constrained nodes together.
 
-By realising this approach on two ledger substrates sharing no consensus mechanism, no execution model, and no cost model, the generality of trust-partitioning is established beyond a single implementation. Security functions are placed by cost profile rather than by uniform application, the resulting design operates within the resource limits of industrial edge hardware, and its organising principle transfers to substrates chosen for their difference.
+Assigning the same roles on two ledger substrate pairs with different consensus, execution, and cost models provides evidence that the placement principle is not tied to one implementation. The component results show feasibility at the measured operating points; they do not constitute an integrated full-stack STRATA deployment.
 
 \subsection{Answers to the RQs}
 \label{sec:eval-rq}
