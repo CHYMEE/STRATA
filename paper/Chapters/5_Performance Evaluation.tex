@@ -890,7 +890,7 @@ Placement tells a different story and exposes the one configuration that underpe
 Within the withdrawal simulation, additive evidence accumulation produces a linear decline under sustained compromise, two triggers cover gradual and abrupt compromise, permissioned-ledger confirmation reaches 1.8~s with a spread of 0.2~s, and success remains above 95\% across the tested device range. The accompanying accuracy and error rates are values carried from the source detector evaluation, not independently recomputed isolation-run metrics.
 
 
-\subsection{Substrate-Independent Realisation of the Partition}
+\subsection{Realisation of the Partition on Two Substrate Pairs}
 \label{sec:eval-substrate}
 The generality of a trust-partitioning design is a function of whether the roles it assigns can be discharged by unrelated machinery. The values in Table~\ref{tab:sub-mapping} summarise the component discharging each architectural role in the two realisations of the partition.
 \begin{table}[!htbp]
@@ -1173,9 +1173,9 @@ Table~\ref{tab:rq-answers} draws the results of this chapter together against th
   \end{tabularx}
 \end{table}
 
-\subsection{Resolution of the Security, Scalability, and Speed Trilemma}
+\subsection{Evidence for Partitioning the Security, Scalability, and Speed Trade-off}
 \label{sec:eval-trilemma}
-The security, scalability, and speed trilemma presented at the outset of this thesis holds within a single distributed ledger, where optimising any two dimensions is obtained at the expense of the third. The values in Table~\ref{tab:trilemma-close} summarise the evidence obtained on each dimension and the layer supplying it.
+The security, scalability, and speed trilemma motivates separating roles that would otherwise compete within one constrained ledger. Table~\ref{tab:trilemma-close} summarises the component evidence obtained for each dimension and the layer supplying it; the table is not a proof of a universal trilemma solution.
 
 \begin{table}[!htbp]
   \centering
@@ -1208,6 +1208,6 @@ The security, scalability, and speed trilemma presented at the outset of this th
   \end{tabularx}
 \end{table}
 
-The data presented indicate that each dimension is discharged by a different part of the architecture and paid for in a currency the supplying layer sustains. Security rests on a substrate outside consortium administration, which incurs a transaction fee and no latency penalty, since anchoring proceeds asynchronously to the control loop it protects. Speed rests on assigned rather than contested authority, which restricts participation and returns deterministic finality at a tenth of a second. Scalability arises from the separation itself rather than from optimisation within either layer, as evidenced by the single-chain comparison in which the addition of the anchoring layer raised throughput by 17.5\% rather than lowering it.
+The measurements show different components contributing different properties at the evaluated operating points. Public anchoring adds an externally readable integrity commitment but also incurs fees and separate relay and confirmation intervals; because it is asynchronous, those intervals were outside the measured permissioned control-loop latency rather than absent. Permissioned authority produced the reported commit interval under its stated validator assumptions. The Fabric relay experiment reported 94~tx/s with anchoring active against an 80~tx/s Fabric-only baseline, but this single comparison does not establish that separation itself causes scalability in all deployments.
 
-The trilemma is therefore not resolved within a layer but dissolved across two. Once each demand is routed to the layer whose cost profile matches it, the trade-offs that bind within a single ledger become budgetary decisions distributed between substrates, and the architecture sustains all three dimensions simultaneously at the operating points reported throughout this chapter. Trust-partitioning accordingly delivers lightweight, verifiable, and quantum-resilient security for constrained mission-critical industrial deployments, which is the position the thesis set out to establish.
+The evidence therefore supports trust partitioning as a feasible way to distribute these trade-offs across two layers at the tested operating points. It does not demonstrate universal trilemma resolution, equivalence of the two consensus mechanisms, or independence from every possible ledger substrate. Generalisation requires additional substrate pairs, common workloads, end-to-end bridge measurements, and adversarial evaluation. The supported conclusion is narrower: the same role assignment and digest-only boundary were realised on the two evaluated substrate pairs, with the component performance and security limitations reported in this chapter.

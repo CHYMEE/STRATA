@@ -19,7 +19,7 @@ partitioning by trust-role rather than by consensus mechanism.}
   \label{fig:strata-arch}
 \end{figure}
 
-The objective of STRATA is the greatest attainable trustworthy security that a constrained deployment can sustain, obtained by assigning each security operation to the stratum whose trust characteristics match it. Let $\sigma$ denote such an assignment of operations to strata, $\mathcal{T}(\sigma)$ the trustworthiness it delivers, and $\mathcal{R}(\sigma)$ its resource footprint. The design solves
+The design objective of STRATA is to obtain the greatest trustworthy security that a constrained deployment can sustain by assigning each security operation to the stratum whose trust characteristics match it. Let $\sigma$ denote such an assignment of operations to strata, $\mathcal{T}(\sigma)$ the trustworthiness it delivers, and $\mathcal{R}(\sigma)$ its resource footprint. This intent is expressed conceptually as
 
 \begin{equation}
 \label{eq:strata-objective}
@@ -37,14 +37,14 @@ where $\mathcal{B}_{\text{edge}}$ is the compute, memory, and energy budget of t
 \mathcal{T}(\sigma) \;=\; \sum_{i=1}^{n} \big[\, w_{s}\, s_i \;+\; w_{\upsilon}\, \upsilon_i(\sigma) \,\big],
 \end{equation}
 
-in which $s_i \in [0,1]$ is the accumulated behavioural trust score of device $d_i$ (Section~\ref{sec:plane-a}), $\upsilon_i(\sigma)\in\{0,1\}$ indicates whether that device's security-relevant events are anchored and hence externally verifiable, and $w_{s}, w_{\upsilon}$ weight detection against verifiability. Equation~\eqref{eq:strata-objective} states the problem the strata jointly solve: the permissioned strata raise $s_i$ within the edge budget while the anchoring stratum raises $\upsilon_i$ within the ledger budget, so that neither term improves by exhausting the resources of the other. A centralised or single-ledger arrangement, by contrast, must satisfy both budgets on one layer and therefore cannot maximise either without violating the constraint that constrained hardware imposes.
+in which $s_i \in [0,1]$ is the accumulated behavioural trust score of device $d_i$ (Section~\ref{sec:plane-a}), $\upsilon_i(\sigma)\in\{0,1\}$ indicates whether that device's security-relevant events are anchored and hence externally verifiable, and $w_{s}, w_{\upsilon}$ weight detection against verifiability. Equation~\eqref{eq:strata-objective} is a design objective, not an optimisation problem solved numerically in this thesis: no search over $\sigma$, fitted weights, Pareto frontier, or proof of global optimality is reported. It formalises the placement rationale used to construct the two evaluated realisations, whose budgets and outcomes are then measured separately.
 
 
 
 \section{The Trust-Partitioning Principle and System Model}
 \label{sec:strata-principle}
 
-Security, speed, and scalability compete on any ledger placed on constrained industrial hardware, and no single-ledger design reconciles all three within a real device budget. STRATA resolves the tension by reassignment rather than compromise: each security responsibility is placed on the layer whose trust characteristics match it, so operations demanding speed run where consensus is cheap and operations demanding public accountability run where verification is open. This converts the trilemma from a balance to be struck into a placement to be solved, and it is the principle from which the rest of the framework follows.
+Security, speed, and scalability can compete when one ledger is required to satisfy all three under a constrained industrial budget. STRATA responds by assigning each security responsibility to a layer whose trust and cost characteristics match it: operations demanding speed run on the permissioned side, while operations demanding external verification are represented on the public side. This is a design response to the trilemma rather than a proof that the trilemma is universally resolved, and the evaluation tests only the reported operating points of two substrate pairs.
 
 The placement rests on a single observation. Security-relevant operations differ not only in what they protect but in the trust profile they require. A behavioural trust update issued many times per second needs deterministic, low-cost validation and tolerates a closed validator set. An identity revocation or an audit commitment occurs rarely, carries high value, and must be verifiable by parties outside the operating consortium. Treating both alike forces one ledger to be fast and public at once, which constrained budgets do not permit. Partitioning treats them differently by design.
 
@@ -102,7 +102,7 @@ supply $e'$ or $\Pi_e$; the preserved property is integrity verification once
 those inputs are available, not public availability of the underlying evidence.
 \end{proof}
 
-Theorem~\ref{thm:verifiability} is the formal counterpart of the placement argument. Because the proof of integrity, not the payload, is what public accountability requires, the high-value proof is anchored publicly while the high-frequency payload stays permissioned, which is the separation Definition~\ref{def:trust-partition} prescribes. Table~\ref{tab:strata-map} sets each element of the framework against the review gap it closes and the RQ it answers, so the architecture reads as a principled response to the gaps established earlier rather than a set of untested mechanisms.
+Theorem~\ref{thm:verifiability} is limited to conditional membership and integrity verification for a supplied record and authentication path under collision resistance and an immutable public commitment. It does not establish availability of the record or path, correctness or truth of the original record, confidentiality, timely anchoring, or safety of the permissioned consensus that selected the epoch contents. Within those limits, anchoring the root permits verification without placing the high-frequency payload on the public stratum. Table~\ref{tab:strata-map} maps the remaining architectural elements to the review gaps and RQs they address.
 
 
 \begin{table}[!htbp]
@@ -528,14 +528,22 @@ well.}
 
 \begin{proposition}
 \label{prop:anchor-rate}
-For a verdict arrival rate $\lambda$ and an epoch span $E$, the public-layer write rate induced by routine anchoring is $\lambda / E$, and the evidence retained for any individual verdict is $\lceil \log_2 E \rceil$ hash values.
+For a positive, approximately constant verdict arrival rate $\lambda$, count bound $E$, and timeout $T_{\mathrm{epoch}}$, a non-empty routine epoch closes after
+\[
+\Delta t_{\mathrm{anchor}}=\min(E/\lambda,T_{\mathrm{epoch}}).
+\]
+The corresponding idealised public-layer write rate is
+\[
+r_{\mathrm{anchor}}=\max(\lambda/E,1/T_{\mathrm{epoch}}),
+\]
+and a verdict in an epoch containing $m_k\leq E$ leaves requires $\lceil\log_2 m_k\rceil$ sibling hashes under a balanced-tree construction. Empty timeouts need not produce a commitment.
 \end{proposition}
 
 \begin{proof}
-Each epoch consumes $E$ verdicts and produces exactly one commitment, so commitments are emitted at rate $\lambda / E$. Membership of a leaf in a balanced binary hash tree of $E$ leaves is witnessed by the sibling hash at each level, of which there are $\lceil \log_2 E \rceil$. Neither quantity depends on the size of the underlying record.
+If $E/\lambda\leq T_{\mathrm{epoch}}$, the count bound closes each epoch and one commitment is emitted every $E/\lambda$ time units, giving $\lambda/E$. If $T_{\mathrm{epoch}}<E/\lambda$, the timeout closes a non-empty epoch first and the rate is $1/T_{\mathrm{epoch}}$. These cases give the stated maximum. A balanced tree over the $m_k$ verdicts actually accumulated before closure has height $\lceil\log_2 m_k\rceil$, so its authentication path contains that many sibling hashes (subject to the chosen padding convention).
 \end{proof}
 
-The consequence is that public-layer cost is decoupled from behavioural event volume. Raising the epoch span reduces anchoring cost linearly while increasing proof size only logarithmically, and the operator tunes the span against the maximum acceptable interval of unanchored exposure rather than against a fixed transaction budget. Revocations are excluded from the aggregation and therefore from the reduction, which is the correct trade: the events that justify a per-event public write are exactly the events a relying party must learn about without waiting.
+The consequence is conditional rather than absolute. In the count-triggered regime, raising $E$ reduces the routine write rate linearly while proof size grows logarithmically; in the timeout-triggered regime, the write rate is instead bounded below by $1/T_{\mathrm{epoch}}$ for non-empty epochs. The operator therefore tunes both parameters against cost and maximum unanchored exposure. Revocations use the separate immediate path and are excluded from this routine aggregation calculation.
 Table~\ref{tab:device-lifecycle} sets out the states a device occupies between admission and revocation, together with the transition that moves it and the stratum at which the transition is observed.
 
 \begin{table}[!htbp]
@@ -595,7 +603,16 @@ Algorithm~\ref{alg:strata-anchor} states the production procedure. It accepts th
 \Require Stream of finalised records $\{r_j\}$ with trust scores $s_j$; epoch span $E$; epoch timeout $T_{\mathrm{epoch}}$; revocation threshold $\tau$; acceptance threshold $\theta$
 \Ensure Public commitments $\{\mathcal{C}_k\}$ and published revocation records
 \State $\mathcal{E} \gets \emptyset$; \; $k \gets 0$; \; start epoch timer
-\For{each finalised record $r_j$ arriving from Stratum~2}
+\For{each event: a finalised record $r_j$ or expiry of the epoch timer}
+  \If{the event is timer expiry}
+    \If{$\mathcal{E}\neq\emptyset$}
+      \State $R_k \gets \mathrm{MerkleRoot}(\mathcal{E})$
+      \State commit $\mathcal{C}_k \gets \langle k, R_k, \mathrm{dom}, v, t_k \rangle$ to the public anchor
+      \State retain Merkle paths for the members of $\mathcal{E}$ in the permissioned domain
+      \State $\mathcal{E} \gets \emptyset$; \; $k \gets k+1$
+    \EndIf
+    \State reset epoch timer; \; \textbf{continue}
+  \EndIf
   \State $H_j \gets H(\mathrm{canonical}(r_j))$
   \If{$s_j \leq \tau$}
     \State $\pi_j \gets$ evidence bundle for $r_j$, retained in the permissioned domain
@@ -606,7 +623,7 @@ Algorithm~\ref{alg:strata-anchor} states the production procedure. It accepts th
     \EndIf
   \EndIf
   \State $\mathcal{E} \gets \mathcal{E} \cup \{H_j\}$
-  \If{$|\mathcal{E}| = E$ \textbf{or} epoch timer $\geq T_{\mathrm{epoch}}$}
+  \If{$|\mathcal{E}| = E$}
     \State $R_k \gets \mathrm{MerkleRoot}(\mathcal{E})$
     \State commit $\mathcal{C}_k \gets \langle k, R_k, \mathrm{dom}, v, t_k \rangle$ to the public anchor
     \State retain Merkle paths for the members of $\mathcal{E}$ in the permissioned domain
